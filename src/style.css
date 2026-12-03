@@ -1,0 +1,437 @@
+:root {
+  /* the page is dark by design: browsers must not darken or invert it */
+  color-scheme: dark;
+  --black: #000;
+  --cream: #efeae0;
+  --orange: #ff5a14;
+  --gutter: clamp(16px, 3.6vw, 56px);
+  /* header/nav ink and logo circle; a poster swaps these for its own */
+  --ink: var(--cream);
+  --bullet: var(--orange);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--black);
+  color: var(--cream);
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  touch-action: none;
+  outline: none;
+}
+
+/* black area: move the orbit; over the type band: grab and turn it */
+@media (pointer: fine) {
+  .stage {
+    cursor: move;
+  }
+
+  .stage.is-over-band {
+    cursor: grab;
+  }
+
+  .stage.is-dragging {
+    cursor: grabbing;
+  }
+}
+
+#scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 4px;
+}
+
+.site-header {
+  position: fixed;
+  color: var(--ink);
+  top: var(--gutter);
+  left: var(--gutter);
+  z-index: 6;
+}
+
+.mail {
+  display: inline-block;
+  font-family: 'Anybody', sans-serif;
+  font-weight: 900;
+  font-stretch: 100%;
+  letter-spacing: normal;
+  font-size: clamp(22px, 2.75vw, 44px);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* the black circle ● between the names, drawn as a true circle so it looks
+   the same on every system (the logo face has no ● glyph) */
+.mail .bullet {
+  display: inline-block;
+  width: 0.56em;
+  height: 0.56em;
+  margin: 0 0.09em;
+  border-radius: 50%;
+  background: var(--bullet);
+  overflow: hidden;
+  color: transparent;
+  text-indent: 200%;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+/* Impressum and Datenschutz: small, bottom left, in the navigation's ink */
+.legal {
+  position: fixed;
+  z-index: 6;
+  left: var(--gutter);
+  bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  color: var(--ink);
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: clamp(10px, 0.75vw, 12px);
+  font-weight: 400;
+  line-height: 1;
+  opacity: 0.5;
+  transition: opacity 0.2s ease;
+}
+
+.legal:is(:hover, :focus-within) {
+  opacity: 1;
+}
+
+@media (min-width: 768px) {
+  .legal {
+    flex-direction: row;
+    gap: 1.6em;
+  }
+}
+
+/* brief note when the mail address was copied instead of opened */
+.toast {
+  position: fixed;
+  z-index: 7;
+  left: var(--gutter);
+  bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px) + 3.2em);
+  color: var(--ink);
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: clamp(13px, 1.1vw, 17px);
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.toast.is-on {
+  opacity: 1;
+}
+
+/* the asterisk in the bottom-right corner, sized and coloured like the
+   navigation: starts the snow and the new-year greeting */
+.festive {
+  position: fixed;
+  z-index: 6;
+  right: var(--gutter);
+  bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: clamp(15px, 1.3vw, 20px);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.festive svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+
+.festive:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+/* the falling asterisks, above the orbit, beneath header and poster */
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.snow[hidden] {
+  display: none;
+}
+
+/* on photo, graphic and life the snow falls over the page */
+body:has(.page:not([hidden])) .snow {
+  z-index: 5;
+}
+
+/* invisible, keyboard-reachable hit area over the orange dot */
+.dot-hit {
+  position: fixed;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: var(--size, 48px);
+  height: var(--size, 48px);
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dot-hit:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+/* the generated poster covers the page, beneath header and navigation */
+.poster {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--black);
+  cursor: pointer;
+}
+
+.poster[hidden] {
+  display: none;
+}
+
+.poster canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.site-nav {
+  position: fixed;
+  z-index: 6;
+  color: var(--ink);
+  display: flex;
+  gap: clamp(20px, 3.3vw, 50px);
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: clamp(15px, 1.3vw, 20px);
+  line-height: 1;
+  /* mobile: bottom right, left of the corner asterisk */
+  right: calc(var(--gutter) + 1em + clamp(20px, 3.3vw, 50px));
+  bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
+}
+
+/* Bold by default; hover, press, keyboard focus and the clicked item switch
+   to Playfair Display italic. Both versions sit in the same grid cell so the
+   link keeps its width and the other items don't jump. */
+.site-nav a {
+  display: inline-grid;
+}
+
+.site-nav a > span,
+.site-nav a::after {
+  grid-area: 1 / 1;
+}
+
+.site-nav a::after {
+  content: attr(data-label);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1.04em;
+  line-height: 0.9;
+  visibility: hidden;
+}
+
+.site-nav a:is(:hover, :active, :focus-visible, [aria-current]) > span {
+  visibility: hidden;
+}
+
+.site-nav a:is(:hover, :active, :focus-visible, [aria-current])::after {
+  visibility: visible;
+}
+
+@media (min-width: 768px) {
+  .site-nav {
+    bottom: auto;
+    right: var(--gutter);
+    top: calc(var(--gutter) + 0.6em);
+  }
+}
+
+/* photo, graphic, life: each page grows out of the centre dot */
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  outline: none;
+}
+
+.page[hidden] {
+  display: none;
+}
+
+.page-photo {
+  background: var(--orange);
+}
+
+.page-graphic {
+  background: var(--black);
+}
+
+.page .wip {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.page-life {
+  --page-bg: var(--cream);
+  background: var(--page-bg);
+  color: #000;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(var(--gutter) * 2 + clamp(22px, 2.75vw, 44px) + 4vh) var(--gutter)
+    calc(var(--gutter) * 3 + 2em + env(safe-area-inset-bottom, 0px));
+}
+
+/* the text scrolls away beneath header and navigation, fading out */
+.page-life::before,
+.page-life::after {
+  content: '';
+  position: fixed;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.page-life::before {
+  top: 0;
+  height: calc(var(--gutter) * 1.6 + clamp(22px, 2.75vw, 44px));
+  background: linear-gradient(var(--page-bg) 60%, rgb(239 234 224 / 0));
+}
+
+.page-life::after {
+  bottom: 0;
+  height: calc(var(--gutter) * 2.4 + 1.2em + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(rgb(239 234 224 / 0), var(--page-bg) 50%);
+}
+
+.vita {
+  opacity: 0;
+  translate: 0 1.2rem;
+  transition:
+    opacity 0.45s ease,
+    translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.page.is-shown .vita {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* life: the CV */
+.vita {
+  max-width: 1200px;
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+}
+
+.vita-lead {
+  margin: 0 0 1.4em;
+  max-width: 22ch;
+  font-weight: 700;
+  font-size: clamp(26px, 4.2vw, 64px);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.vita-lead s {
+  text-decoration-color: var(--orange);
+  text-decoration-thickness: 0.1em;
+}
+
+.vita-text {
+  display: grid;
+  gap: 1.2em clamp(24px, 3vw, 48px);
+  font-weight: 400;
+  font-size: clamp(16px, 1.15vw, 19px);
+  line-height: 1.55;
+}
+
+.vita-text p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+@media (min-width: 900px) {
+  .vita-text {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vita {
+    transition: none;
+    translate: 0 0;
+  }
+}

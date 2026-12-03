@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='3' fill='%23ff5a14'/%3E%3C/svg%3E" />
+    <title>Sebastian Knöbber</title>
+  </head>
+  <body>
+    <main class="stage" id="stage" tabindex="-1" aria-label="Kunst ist nicht Design ist nicht Kunst">
+      <canvas id="scene" aria-hidden="true"></canvas>
+    </main>
+    <button class="dot-hit" id="dot-hit" type="button" aria-label="Poster erzeugen"></button>
+
+    <header class="site-header">
+      <a class="mail" href="mailto:sebastian@knoebber.de" aria-label="E-Mail an sebastian@knoebber.de"
+        >sebastian<span class="bullet">●</span>knœbber</a
+      >
+    </header>
+
+    <button class="festive" id="festive" type="button" aria-pressed="false" aria-label="Schneefall und Neujahrsgruß">
+      <svg viewBox="-1.1 -1.1 2.2 2.2" aria-hidden="true"><path d="" /></svg>
+    </button>
+
+    <nav class="site-nav" aria-label="Hauptnavigation">
+      <a href="#photo" data-label="photo"><span>photo</span></a>
+      <a href="#graphic" data-label="graphic"><span>graphic</span></a>
+      <a href="#life" data-label="life"><span>life</span></a>
+    </nav>
+
+    <!-- photo, graphic, life: each grows out of the centre dot -->
+    <section class="page page-photo" data-page="photo" hidden tabindex="-1" aria-label="photo">
+      <canvas class="wip" aria-hidden="true"></canvas>
+      <h1 class="sr">photo – work in progress</h1>
+    </section>
+    <section class="page page-graphic" data-page="graphic" hidden tabindex="-1" aria-label="graphic">
+      <canvas class="wip" aria-hidden="true"></canvas>
+      <h1 class="sr">graphic – work in progress</h1>
+    </section>
+    <section class="page page-life" data-page="life" hidden tabindex="-1" aria-label="life">
+      <div class="vita">
+        <h1 class="vita-lead">
+          Hallo, ich bin Sebastian Knöbber, geboren 1986 in Bonn. Diplom-Designer aus
+          <s>Köln</s>, <s>München</s>, dem Saarland.
+        </h1>
+        <div class="vita-text">
+          <p>
+            Mein Studium des Kommunikationsdesigns absolvierte ich an der Hochschule der Bildenden Künste Saar in
+            Saarbrücken.
+          </p>
+          <p>
+            Neben meiner freiberuflichen Tätigkeit in der dokumentarischen und journalistischen Fotografie arbeite ich
+            als Bildredakteur und Rechercheur beim Saarländischen Rundfunk. Dort bin ich unter anderem an der visuellen
+            Gestaltung von Social-Media-Auftritten, Keyvisuals für die ARD Mediathek sowie der Gestaltung von SR.de und
+            SR info beteiligt.
+          </p>
+          <p>
+            Im Bereich Grafikdesign liegen meine Schwerpunkte auf Printdesign, Corporate-Identity-Konzeption und der
+            Auseinandersetzung mit Typografie und Schriftgestaltung. 2022 war ich als Brand Designer bei KMS TEAM in
+            München tätig und arbeitete dort unter anderem für Miele, Canyon, die Zürcher Kantonalbank und die
+            Universität Heidelberg.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <nav class="legal" aria-label="Rechtliches">
+      <a href="impressum.html">Impressum</a>
+      <a href="datenschutz.html">Datenschutz</a>
+    </nav>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

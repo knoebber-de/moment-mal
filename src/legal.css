@@ -1,0 +1,121 @@
+/* Impressum and Datenschutz: plain reading pages in the site's colours */
+:root {
+  --black: #000;
+  --cream: #efeae0;
+  --orange: #ff5a14;
+  --gutter: clamp(16px, 3.6vw, 56px);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--black);
+  color: var(--cream);
+}
+
+body {
+  margin: 0;
+  padding: var(--gutter);
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  font-weight: 400;
+  font-size: clamp(15px, 1.1vw, 17px);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 4px;
+}
+
+.home {
+  display: inline-block;
+  font-family: 'Anybody', sans-serif;
+  font-weight: 900;
+  font-size: clamp(22px, 2.75vw, 44px);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.home .bullet {
+  display: inline-block;
+  width: 0.56em;
+  height: 0.56em;
+  margin: 0 0.09em;
+  border-radius: 50%;
+  background: var(--orange);
+  overflow: hidden;
+  color: transparent;
+  text-indent: 200%;
+  white-space: nowrap;
+}
+
+main {
+  max-width: 40rem;
+  margin-top: clamp(40px, 8vh, 96px);
+}
+
+/* logo left, a plain way home right */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.back {
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 2px solid var(--orange);
+  padding-bottom: 2px;
+}
+
+.back:hover {
+  color: var(--orange);
+}
+
+.back-end {
+  margin-top: 3em;
+}
+
+h1 {
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: clamp(28px, 3.5vw, 44px);
+  line-height: 1;
+  margin: 0 0 0.6em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1em;
+  font-weight: 700;
+  margin: 2.2em 0 0.4em;
+  padding-top: 0.8em;
+  border-top: 1px solid rgb(239 234 224 / 0.3);
+}
+
+p,
+ul {
+  margin: 0 0 0.8em;
+  max-width: 65ch;
+}
+
+/* placeholders the owner still has to fill in */
+.todo {
+  color: var(--orange);
+}
+
+.draft {
+  color: var(--orange);
+  margin-bottom: 2em;
+}

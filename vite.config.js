@@ -1,0 +1,14 @@
+import { defineConfig } from 'vite';
+import basicSsl from '@vitejs/plugin-basic-ssl';
+
+// `npm run handy` serves over HTTPS (self-signed) so phones allow the
+// tilt sensor; `npm run dev` stays plain HTTP.
+export default defineConfig(({ mode }) => ({
+  plugins: mode === 'handy' ? [basicSsl()] : [],
+  build: {
+    rollupOptions: {
+      // the start page plus the two legal pages
+      input: { main: 'index.html', impressum: 'impressum.html', datenschutz: 'datenschutz.html' },
+    },
+  },
+}));

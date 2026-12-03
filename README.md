@@ -1,3 +1,64 @@
-# Moment mal
+# Moment mal – Portfolio-Prototyp
 
-Portfolio von Sebastian Knöbber – Fotografie und Grafikdesign.
+Bildschirmfüllende Startseite mit räumlicher, elliptischer Typografie (Three.js/WebGL). Auf der Bahn läuft der Endlossatz KUNST IST NICHT DESIGN IST NICHT …
+
+## Starten
+
+Voraussetzung: Node.js 20 oder neuer.
+
+```bash
+npm install      # einmalig
+npm run dev      # startet den Entwicklungsserver → http://localhost:5173
+```
+
+Bedienung:
+- Der Schriftzug läuft nach dem Laden sanft an und dreht sich langsam weiter (nicht bei „Bewegung reduzieren“)
+- Jede manuelle Bewegung (Band werfen, Mausrad, Pfeiltasten) wird nach dem Loslassen zügig abgebremst und geht ohne Halt in diese Dauerbewegung über, in der zuletzt gewählten Richtung
+- Schriftband direkt anfassen und ziehen (Maus oder Finger): hin und her drehen
+- Auf der schwarzen Fläche ziehen (Maus oder Finger): Lage des Orbits kippen/drehen
+- Mausrad/Trackpad und Pfeiltasten: Schriftzug weiterbewegen; Umschalt + Pfeiltasten: Lage
+- Handy zusätzlich: Gerät neigen (nur über HTTPS, siehe unten)
+- Asterisk unten rechts: Asterisken aus 18 Schriften (14 Google Fonts lokal eingebunden, dazu die vier der Seite; mit allen Zacken) schneien über die Seite, der Schriftzug wechselt – von der hinteren, unscharfen Seite ausgehend – zu HAPPY NEW YEAR; erneuter Klick schaltet zurück
+- Klick auf den orangen Mittelpunkt (oder Tab + Enter): generatives Poster im Stil der Schweizer Grafik, jedes Mal neu (DESIGN IST NICHT KUNST IST NICHT DESIGN, in Worten oder mit gezeichnetem ≠, dazu als Erklärung je Poster entweder „Design funktioniert. Kunst beschäftigt.“ oder „Design muss funktionieren. Kunst muss beschäftigen.“; acht Kompositionen, sieben Farbkombinationen; flach oder mit Struktur als Bänder bzw. Rauch), gerahmt, unter Header und Navigation; Klick aufs Poster oder Esc führt zurück
+
+Neigungssensor am Handy testen (braucht HTTPS):
+
+```bash
+npm run handy    # https://<Rechner-IP>:5173 auf dem Handy öffnen, Zertifikatswarnung bestätigen
+```
+
+Auf dem iPhone fragt die Seite nach dem ersten Antippen nach Zugriff auf „Bewegung & Ausrichtung“.
+
+## Weitere Befehle
+
+```bash
+npm test         # automatischer Browser-Test (Desktop + Mobil), Screenshots in tests/shots/
+npm run build    # fertige Dateien nach dist/
+npm run preview  # dist/ lokal ansehen
+```
+
+## Dateien
+
+- `index.html` – Seitengerüst, Logo (Mail-Link), Navigation, Klickfläche des Mittelpunkts
+- `src/style.css` – Header, Navigation, Vollbild-Layout
+- `src/main.js` – 3D-Szene: Schriftband, Perspektive, oranger Punkt (doppelt so groß wie der ● im Logo), Bewegung mit Schwung, Greifen des Bands
+- `src/poster.js` – Poster-Generator (acht Kompositionen auf einem Spaltenraster, gezeichnetes ≠, Strukturfelder, Zufallssaat pro Klick)
+- `src/snow.js` – Schneefall der Asterisken (lokal eingebundene Schriften, langsam drehend)
+- `impressum.html`, `datenschutz.html`, `src/legal.js`, `src/legal.css` – Rechtliches (Entwürfe mit orange markierten Platzhaltern)
+- `src/asterisk.js` – Form des Asterisks ohne rechten Arm (Eck-Button)
+- `src/backdrop.js` – leichte, zweilagige Struktur im Hintergrund (einmalig vorberechnet)
+- `src/input.js` – Maus/Touch (Band greifen, Fläche ziehen), Mausrad, Tastatur, Neigungssensor
+- `vite.config.js` – HTTPS-Modus für den Handy-Test
+- `tests/check.mjs` – automatischer Test
+
+## Veröffentlichen
+
+Die Seite liegt auf GitHub (knoebber-de/moment-mal) und wird über GitHub Pages veröffentlicht.
+Jede Änderung, die auf den Zweig `main` kommt, baut GitHub automatisch (`npm run build`) und
+stellt den Inhalt von `dist/` online – siehe `.github/workflows/veroeffentlichen.yml`.
+Kein FTP nötig. Es wird kein PHP und keine Datenbank gebraucht.
+
+Die Seite lädt nichts von fremden Servern: alle Schriften liegen in `assets/`, es gibt keine Cookies
+und kein Tracking.
+
+Vor dem Livegang: die orange markierten Platzhalter in `impressum.html` und `datenschutz.html` ausfüllen.

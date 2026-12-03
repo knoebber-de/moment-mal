@@ -5,6 +5,9 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 // tilt sensor; `npm run dev` stays plain HTTP.
 export default defineConfig(({ mode }) => ({
   plugins: mode === 'handy' ? [basicSsl()] : [],
+  // relative paths, so the build works both at knöbber.de/ and at
+  // knoebber-de.github.io/moment-mal/
+  base: './',
   build: {
     rollupOptions: {
       // the start page plus the two legal pages

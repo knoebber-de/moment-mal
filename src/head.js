@@ -69,7 +69,8 @@ function init() {
     const sy = Math.sin(cur.yaw);
     const cp = Math.cos(cur.pitch);
     const sp = Math.sin(cur.pitch);
-    const f = H * 0.45 * DIST; // the face fills ~90% of the canvas height
+    // the face fills ~90% of the canvas height (or of its width, if narrower)
+    const f = Math.min(H, W * 1.2) * 0.45 * DIST;
     const ox = W / 2;
     const oy = H / 2;
     const base = HEAD_STEP * DOT;

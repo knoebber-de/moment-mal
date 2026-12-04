@@ -476,15 +476,22 @@ body:has(.page:not([hidden])) .snow {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     column-gap: clamp(24px, 3vw, 48px);
+    row-gap: calc(1.4 * clamp(26px, 4.2vw, 64px)); /* the lead's former bottom margin */
     align-items: start;
   }
   .vita-lead {
     grid-area: 1 / 1;
+    margin-bottom: 0;
   }
+  /* the head takes exactly the height of the first paragraph, never more:
+     it adds no size of its own (contain) and stretches to the row */
   .head {
     grid-area: 1 / 2;
-    width: min(100%, 46vh / 1.2);
-    margin: 0 auto;
+    align-self: stretch;
+    width: auto;
+    margin: 0;
+    aspect-ratio: auto;
+    contain: size;
   }
   .vita-text {
     grid-column: 1 / -1;

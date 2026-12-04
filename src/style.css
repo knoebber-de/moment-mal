@@ -389,12 +389,12 @@ body:has(.page:not([hidden])) .snow {
   white-space: nowrap;
 }
 
-/* life: the dotted head above the CV (drawn by head.js) */
+/* life: the dotted head. Phone: centred above the CV. Desktop: in the
+   right third, next to the first paragraph (see the grid further down). */
 .head {
-  /* large and centred; never taller than ~62% of the screen */
-  width: min(clamp(280px, 46vw, 640px), 62vh / 1.2);
+  width: min(clamp(220px, 62vw, 420px), 48vh / 1.2);
   aspect-ratio: 5 / 6;
-  margin: 0 auto clamp(24px, 3.6vw, 64px);
+  margin: 0 auto clamp(24px, 6vw, 40px);
   opacity: 0;
   translate: 0 1.2rem;
   transition:
@@ -469,6 +469,25 @@ body:has(.page:not([hidden])) .snow {
 @media (min-width: 900px) {
   .vita-text {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* first paragraph in two thirds, the head in the third beside it */
+  .vita {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    column-gap: clamp(24px, 3vw, 48px);
+    align-items: start;
+  }
+  .vita-lead {
+    grid-area: 1 / 1;
+  }
+  .head {
+    grid-area: 1 / 2;
+    width: min(100%, 46vh / 1.2);
+    margin: 0 auto;
+  }
+  .vita-text {
+    grid-column: 1 / -1;
   }
 }
 

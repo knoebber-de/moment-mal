@@ -4,6 +4,7 @@
 // little and springs back:
 // - desktop: it turns towards the cursor
 // - click / touch and drag: push it a bit, it returns when let go
+// - scrolling the CV: it lowers its gaze a little, following the text
 // - phone: tilting the phone tips it slightly (once the sensor was allowed)
 
 import { HEAD_STEP, HEAD_DOTS } from './head-data.js';
@@ -11,6 +12,7 @@ import { HEAD_STEP, HEAD_DOTS } from './head-data.js';
 const FOLLOW = { yaw: 0.3, pitch: 0.22 }; // max turn towards the cursor (radians)
 const DRAG = 0.0035; // radians per pixel of dragging
 const DRAG_LIMIT = 0.22;
+const SCROLL_LOOK = 0.24; // radians the face looks down when the CV is scrolled
 const SENSOR_GAIN = 0.35;
 const SENSOR_LIMIT = 0.18;
 const LIMIT = 0.4; // never more than this, all together
@@ -39,6 +41,7 @@ function init() {
   const follow = { yaw: 0, pitch: 0 };
   const drag = { yaw: 0, pitch: 0 };
   const sensor = { yaw: 0, pitch: 0 };
+  const scroll = { pitch: 0 }; // looks down along with the reader
   const cur = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
   let grab = null;
   let raf = 0;
@@ -89,7 +92,7 @@ function init() {
   function target() {
     return {
       yaw: clamp(follow.yaw + drag.yaw + sensor.yaw, LIMIT),
-      pitch: clamp(follow.pitch + drag.pitch + sensor.pitch, LIMIT),
+      pitch: clamp(follow.pitch + drag.pitch + sensor.pitch + scroll.pitch, LIMIT),
     };
   }
 
@@ -175,6 +178,13 @@ function init() {
   /* the start page takes every wheel turn and arrow key for the type band;
      on this page they scroll the CV */
   page.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+
+  /* scrolling down the CV: the face lowers its gaze a little, as if reading along */
+  const onScroll = () => {
+    scroll.pitch = -Math.min(page.scrollTop / (innerHeight * 0.8), 1) * SCROLL_LOOK;
+    request();
+  };
+  page.addEventListener('scroll', onScroll, { passive: true });
   page.addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key))
       e.stopPropagation();
@@ -206,6 +216,7 @@ function init() {
   new MutationObserver(() => {
     if (page.hidden) return;
     neutral = null;
+    onScroll();
     resize();
     request();
   }).observe(page, { attributes: true, attributeFilter: ['hidden'] });

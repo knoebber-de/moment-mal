@@ -6,7 +6,6 @@
 // - click / touch and drag: push it a bit, it returns when let go
 // - scrolling the CV: it lowers its gaze a little, following the text
 // - phone: tilting the phone tips it slightly (once the sensor was allowed)
-// - a simple click / tap puts the cap on, another takes it off (easter egg)
 
 import { HEAD_STEP, HEAD_DOTS } from './head-data.js';
 
@@ -21,9 +20,6 @@ const STIFF = 55; // spring towards the target
 const DAMP = 11;
 const DIST = 5; // camera distance in face units (face = 2 high)
 const DOT = 0.56; // dot radius at full size, share of the dot spacing
-const CAP_TIME = 0.5; // seconds for the cap to come on or off
-const CAP_EDGE = 0.35; // softness of the wipe, share of the face height
-const CLICK = { move: 6, time: 450 }; // a click: barely moved, quickly released
 
 const page = document.querySelector('.page-life');
 const holder = page && page.querySelector('.head');
@@ -32,7 +28,7 @@ if (canvas) init();
 
 function init() {
   const pts = Float32Array.from(HEAD_DOTS);
-  const n = pts.length / 5;
+  const n = pts.length / 4;
   const ctx = canvas.getContext('2d');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const still = () => reducedMotion.matches;
@@ -48,8 +44,6 @@ function init() {
   const scroll = { pitch: 0 }; // looks down along with the reader
   const cur = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
   let grab = null;
-  let capOn = false;
-  let cap = 0; // 0 = without, 1 = with cap (eased)
   let raf = 0;
   let last = 0;
 
@@ -78,12 +72,7 @@ function init() {
     ctx.fillStyle = getComputedStyle(canvas).color || '#000';
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
-      const k = i * 5;
-      // the cap comes on from the top down, and goes the same way back
-      const t = (pts[k + 1] + 1) / 2;
-      const w = Math.min(1, Math.max(0, (cap * (1 + CAP_EDGE) - t) / CAP_EDGE));
-      const size = pts[k + 3] + (pts[k + 4] - pts[k + 3]) * w * w * (3 - 2 * w);
-      if (size <= 0) continue;
+      const k = i * 4;
       const x = pts[k];
       const y = pts[k + 1];
       const z = pts[k + 2];
@@ -92,7 +81,7 @@ function init() {
       const y2 = y * cp - z1 * sp;
       const z2 = y * sp + z1 * cp;
       const s = f / (DIST - z2);
-      const r = size * base * s;
+      const r = pts[k + 3] * base * s;
       const px = ox + x1 * s;
       const py = oy + y2 * s;
       ctx.moveTo(px + r, py);
@@ -116,9 +105,6 @@ function init() {
     }
     const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
     last = now;
-    const goal = capOn ? 1 : 0;
-    if (still()) cap = goal;
-    else if (cap !== goal) cap = goal > cap ? Math.min(goal, cap + dt / CAP_TIME) : Math.max(goal, cap - dt / CAP_TIME);
     const t = target();
     if (still()) {
       cur.yaw = t.yaw;
@@ -133,7 +119,6 @@ function init() {
     }
     draw();
     const settled =
-      cap === goal &&
       Math.abs(t.yaw - cur.yaw) < 1e-4 &&
       Math.abs(t.pitch - cur.pitch) < 1e-4 &&
       Math.abs(cur.vy) < 1e-3 &&
@@ -165,7 +150,7 @@ function init() {
   /* click / touch and drag: push it a little; it springs back */
   canvas.addEventListener('pointerdown', (e) => {
     if (grab || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    grab = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() };
+    grab = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
@@ -183,11 +168,6 @@ function init() {
   });
   const end = (e) => {
     if (!grab || e.pointerId !== grab.id) return;
-    const click =
-      e.type === 'pointerup' &&
-      Math.hypot(e.clientX - grab.x0, e.clientY - grab.y0) < CLICK.move &&
-      performance.now() - grab.t0 < CLICK.time;
-    if (click) capOn = !capOn;
     grab = null;
     drag.yaw = drag.pitch = 0;
     holder.classList.remove('is-dragging');

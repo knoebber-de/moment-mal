@@ -389,6 +389,49 @@ body:has(.page:not([hidden])) .snow {
   white-space: nowrap;
 }
 
+/* life: the dotted head above the CV (drawn by head.js) */
+.head {
+  /* large and centred; never taller than ~62% of the screen */
+  width: min(clamp(280px, 46vw, 640px), 62vh / 1.2);
+  aspect-ratio: 5 / 6;
+  margin: 0 auto clamp(24px, 3.6vw, 64px);
+  opacity: 0;
+  translate: 0 1.2rem;
+  transition:
+    opacity 0.45s ease,
+    translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  color: #000;
+  touch-action: pan-y; /* vertical swipes still scroll the CV */
+  user-select: none;
+}
+
+.head canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (pointer: fine) {
+  .head {
+    cursor: grab;
+  }
+  .head.is-dragging {
+    cursor: grabbing;
+  }
+}
+
+.page.is-shown .head {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .head {
+    transition: none;
+    translate: 0 0;
+  }
+}
+
 /* life: the CV */
 .vita {
   max-width: 1200px;

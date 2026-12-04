@@ -12,6 +12,7 @@ import { createPoster, COLORS } from './poster.js';
 import { createSnow } from './snow.js';
 import { asteriskSvgPath } from './asterisk.js';
 import { createPages } from './pages.js';
+import './head.js'; // life: the dotted head above the CV
 
 // One pass round the ring. The ring closes the sentence by itself:
 // …KUNST IST NICHT DESIGN IST NICHT KUNST IST NICHT DESIGN…

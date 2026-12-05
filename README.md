@@ -60,8 +60,8 @@ Die Quelle liegt auf GitHub (knoebber-de/moment-mal), live ist die Seite unter h
 
 Jede Änderung auf dem Zweig `main` baut GitHub automatisch (`npm run build`) und lädt den Inhalt
 von `dist/` verschlüsselt (FTPS) auf den Server – siehe `.github/workflows/veroeffentlichen.yml`.
-Niemand muss dafür selbst etwas hochladen. Zugangsdaten liegen als GitHub-Secrets
-`FTP_USER` und `FTP_PASSWORD` (eigener FTP-Nutzer nur für `/knoebber.de/`).
+Niemand muss dafür selbst etwas hochladen. Hochgeladen wird mit dem FTP-Nutzer `f019646d` („GitHub Deploy“, darf nur `/knoebber.de/`);
+sein Passwort liegt als GitHub-Secret `FTP_PASSWORD`.
 
 Favicon (oranger Punkt) und Homescreen-Icon (Asterisk) liegen in `public/`.
 

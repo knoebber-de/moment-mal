@@ -28,7 +28,7 @@ jobs:
       - name: Zugangsdaten vorhanden?
         id: creds
         env:
-          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_USER: f019646d  # FTP-Nutzer „GitHub Deploy“, darf nur /knoebber.de/
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           if [ -n "$FTP_USER" ] && [ -n "$FTP_PASSWORD" ]; then
@@ -40,7 +40,7 @@ jobs:
       - name: Auf knoebber.de hochladen (FTPS)
         if: steps.creds.outputs.ok == 'true'
         env:
-          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_USER: f019646d  # FTP-Nutzer „GitHub Deploy“, darf nur /knoebber.de/
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           sudo apt-get install -y -qq lftp > /dev/null

@@ -6,6 +6,8 @@
 // - click / touch and drag: push it a bit, it returns when let go
 // - scrolling the CV: it lowers its gaze a little, following the text
 // - phone: tilting the phone tips it slightly (once the sensor was allowed)
+// In snow mode (the asterisk in the corner) the head gets an orange Santa
+// hat dropped on and its beard grows longer; both made of the same dots.
 
 import { HEAD_STEP, HEAD_DOTS } from './head-data.js';
 
@@ -20,6 +22,87 @@ const STIFF = 55; // spring towards the target
 const DAMP = 11;
 const DIST = 5; // camera distance in face units (face = 2 high)
 const DOT = 0.56; // dot radius at full size, share of the dot spacing
+
+const ORANGE = '#ff5a14';
+const XMAS_TIME = 1.1; // seconds for the hat to land and the beard to grow
+const HAIR_LINE = -0.56; // originals above this disappear under the hat
+
+// The extra dots of snow mode, on the face's own hexagonal grid.
+// Each: x, y, z, size, kind (0 beard, 1 hat), order (0..1, when it appears).
+function xmasDots() {
+  const ROW = HEAD_STEP * Math.sqrt(3) / 2;
+  const X0 = 0.0008; // the grid's horizontal phase
+  const out = [];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const tone = (v) => [0.28, 0.48, 0.68, 0.86, 1][Math.max(0, Math.min(4, Math.round(v * 4)))];
+
+  // the hat: a soft cone swept along a curve that flops over to the right,
+  // a fur brim across the forehead and a bobble at the tip
+  const C = (t) => [0.78 * t ** 1.8, -0.64 - 1.3 * t + 1.0 * t * t];
+  const R = (t) => 0.52 * (1 - t) ** 1.3 + 0.035;
+  const SAMPLES = Array.from({ length: 121 }, (_, i) => i / 120);
+  const tip = C(1);
+  const bob = [tip[0] + 0.03, tip[1] + 0.06];
+
+  for (let j = -50; j <= 90; j++) {
+    const y = -1 + j * ROW;
+    const shift = (((j % 2) + 2) % 2) * 0.5;
+    for (let k = -30; k <= 30; k++) {
+      const x = X0 + (k + shift) * HEAD_STEP;
+
+      // bobble
+      const db = Math.hypot(x - bob[0], y - bob[1]);
+      if (db < 0.105) {
+        out.push(x, y, 0.32 + Math.sqrt(1 - (db / 0.105) ** 2) * 0.08, tone(0.85 + rnd() * 0.15), 1, 1);
+        continue;
+      }
+      // brim: a rolled band, rounded at both ends
+      const bw = 0.64;
+      const by = HAIR_LINE - 0.06;
+      const bh = 0.08;
+      const ex = Math.max(0, Math.abs(x) - (bw - bh));
+      if (Math.hypot(ex, y - by) < bh) {
+        const z = 0.55 * Math.sqrt(Math.max(0, 1 - (x / (bw + 0.05)) ** 2)) + 0.08;
+        out.push(x, y, z, tone(0.95 + rnd() * 0.1), 1, 0.15);
+        continue;
+      }
+      // cone (above the brim only)
+      if (y < by) {
+        let best = null;
+        for (const t of SAMPLES) {
+          const [cx, cy] = C(t);
+          const d = Math.hypot(x - cx, y - cy) / R(t);
+          if (d < 1 && (!best || d < best.d)) best = { d, t };
+        }
+        if (best) {
+          const { d, t } = best;
+          // rounder towards the edges, a darker crease where it flops
+          const crease = Math.max(0, 1 - Math.abs(t - 0.55) / 0.2) * 0.25;
+          const v = 0.3 + d ** 3 * 0.5 + crease + (rnd() - 0.5) * 0.12;
+          const z = 0.25 + (1 - t) * 0.2 + Math.sqrt(1 - d * d) * R(t) * 0.7;
+          out.push(x, y, z, tone(v), 1, 0.15 + t * 0.8);
+        }
+        continue;
+      }
+      // beard: hangs below the chin and ends in a soft point
+      if (y > 0.88) {
+        const u = (y - 0.88) / 0.6; // 0 at the chin, 1 at the tip
+        if (u > 1) continue;
+        const half = 0.31 * Math.cos((u * Math.PI) / 2) ** 0.8 + 0.02;
+        const e = Math.abs(x) / half;
+        if (e > 1) continue;
+        // frays out towards its edge and its tip, like the original beard
+        const fray = Math.max(e, u) ** 3;
+        if (fray > 0.35 && rnd() < fray * 0.5) continue;
+        const v = 1 - fray * 0.75 + (rnd() - 0.5) * 0.12;
+        const z = (0.2 - u * 0.12) * Math.sqrt(Math.max(0, 1 - e * e)) + 0.02;
+        out.push(x, y, z, tone(v), 0, u);
+      }
+    }
+  }
+  return Float32Array.from(out);
+}
 
 const page = document.querySelector('.page-life');
 const holder = page && page.querySelector('.head');
@@ -44,6 +127,10 @@ function init() {
   const scroll = { pitch: 0 }; // looks down along with the reader
   const cur = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
   let grab = null;
+  const festiveButton = document.getElementById('festive');
+  const xmasOn = () => festiveButton?.getAttribute('aria-pressed') === 'true';
+  let xmas = xmasOn() ? 1 : 0; // 0 plain, 1 hat on and beard grown
+  let extra = null; // the dots of snow mode, made on first use
   let raf = 0;
   let last = 0;
 
@@ -57,37 +144,60 @@ function init() {
     draw();
   }
 
+  function project(cy, sy, cp, sp, f, ox, oy, base, x, y, z, size, path) {
+    const x1 = x * cy + z * sy;
+    const z1 = -x * sy + z * cy;
+    const y2 = y * cp - z1 * sp;
+    const z2 = y * sp + z1 * cp;
+    const s = f / (DIST - z2);
+    const r = size * base * s;
+    if (r < 0.05) return;
+    const px = ox + x1 * s;
+    const py = oy + y2 * s;
+    path.moveTo(px + r, py);
+    path.arc(px, py, r, 0, 6.2832);
+  }
+
   function draw() {
     if (!W) return;
     const cy = Math.cos(cur.yaw);
     const sy = Math.sin(cur.yaw);
     const cp = Math.cos(cur.pitch);
     const sp = Math.sin(cur.pitch);
+    // ease the snow-mode change; the view widens to fit hat and beard
+    const e = xmas * xmas * (3 - 2 * xmas);
+    const span = 1 + 0.52 * e; // half the visible height, in face units
     // the face fills ~90% of the canvas height (or of its width, if narrower)
-    const f = Math.min(H, W * 1.2) * 0.45 * DIST;
+    const f = (Math.min(H, W * 1.2) * 0.45 * DIST) / span;
     const ox = W / 2;
     const oy = H / 2;
     const base = HEAD_STEP * DOT;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = getComputedStyle(canvas).color || '#000';
-    ctx.beginPath();
+    const ink = new Path2D();
+    const hat = new Path2D();
     for (let i = 0; i < n; i++) {
       const k = i * 4;
-      const x = pts[k];
       const y = pts[k + 1];
-      const z = pts[k + 2];
-      const x1 = x * cy + z * sy;
-      const z1 = -x * sy + z * cy;
-      const y2 = y * cp - z1 * sp;
-      const z2 = y * sp + z1 * cp;
-      const s = f / (DIST - z2);
-      const r = pts[k + 3] * base * s;
-      const px = ox + x1 * s;
-      const py = oy + y2 * s;
-      ctx.moveTo(px + r, py);
-      ctx.arc(px, py, r, 0, 6.2832);
+      // the hair disappears under the hat
+      const size = y < HAIR_LINE ? pts[k + 3] * Math.max(0, 1 - e * 1.6) : pts[k + 3];
+      project(cy, sy, cp, sp, f, ox, oy, base, pts[k], y, pts[k + 2], size, ink);
     }
-    ctx.fill();
+    if (xmas > 0) {
+      if (!extra) extra = xmasDots();
+      for (let k = 0; k < extra.length; k += 6) {
+        const isHat = extra[k + 4] === 1;
+        // the hat drops on from above; the beard grows downwards
+        const g = Math.max(0, Math.min(1, (xmas * 1.6 - extra[k + 5] * 0.6) / 1));
+        if (g <= 0) continue;
+        const gg = g * g * (3 - 2 * g);
+        const drop = isHat ? (1 - gg) * -0.35 : 0;
+        project(cy, sy, cp, sp, f, ox, oy, base, extra[k], extra[k + 1] + drop, extra[k + 2], extra[k + 3] * gg, isHat ? hat : ink);
+      }
+    }
+    ctx.fillStyle = getComputedStyle(canvas).color || '#000';
+    ctx.fill(ink);
+    ctx.fillStyle = ORANGE;
+    ctx.fill(hat);
   }
 
   function target() {
@@ -117,8 +227,16 @@ function init() {
       cur.yaw += cur.vy * dt;
       cur.pitch += cur.vp * dt;
     }
+    const want = xmasOn() ? 1 : 0;
+    if (still()) xmas = want;
+    else if (xmas !== want) {
+      const d = dt / XMAS_TIME;
+      xmas = want > xmas ? Math.min(want, xmas + d) : Math.max(want, xmas - d);
+    }
+    holder.dataset.xmas = String(xmas);
     draw();
     const settled =
+      xmas === want &&
       Math.abs(t.yaw - cur.yaw) < 1e-4 &&
       Math.abs(t.pitch - cur.pitch) < 1e-4 &&
       Math.abs(cur.vy) < 1e-3 &&
@@ -223,5 +341,7 @@ function init() {
   }).observe(page, { attributes: true, attributeFilter: ['hidden'] });
   new ResizeObserver(resize).observe(canvas);
   reducedMotion.addEventListener('change', request);
+  if (festiveButton)
+    new MutationObserver(request).observe(festiveButton, { attributes: true, attributeFilter: ['aria-pressed'] });
   resize();
 }

@@ -46,7 +46,7 @@ npm run preview  # dist/ lokal ansehen
 - `src/snow.js` – Schneefall der Asterisken (lokal eingebundene Schriften, langsam drehend)
 - `src/head.js` – Seite life: Gesicht aus großen schwarzen Rasterpunkten über der Vita, blickt immer nach vorn; wendet sich am Desktop dem Cursor zu, lässt sich per Klick/Touch etwas wegdrücken und federt zurück, am Handy leichte Neigung
 - `src/head-data.js` – die ~2000 Punkte des Gesichts (einmalig aus dem Porträt vor grauer Wand berechnet: Position mit Tiefe, Punktgröße)
-- `impressum.html`, `datenschutz.html`, `src/legal.js`, `src/legal.css` – Rechtliches (Entwürfe mit orange markierten Platzhaltern)
+- `impressum.html`, `datenschutz.html`, `src/legal.js`, `src/legal.css` – Rechtliches (Impressum und Datenschutzerklärung, Hosting bei ALL-INKL.COM)
 - `src/asterisk.js` – Form des Asterisks ohne rechten Arm (Eck-Button)
 - `src/backdrop.js` – leichte, zweilagige Struktur im Hintergrund (einmalig vorberechnet)
 - `src/input.js` – Maus/Touch (Band greifen, Fläche ziehen), Mausrad, Tastatur, Neigungssensor
@@ -55,12 +55,17 @@ npm run preview  # dist/ lokal ansehen
 
 ## Veröffentlichen
 
-Die Seite liegt auf GitHub (knoebber-de/moment-mal) und wird über GitHub Pages veröffentlicht.
-Jede Änderung, die auf den Zweig `main` kommt, baut GitHub automatisch (`npm run build`) und
-stellt den Inhalt von `dist/` online – siehe `.github/workflows/veroeffentlichen.yml`.
-Kein FTP nötig. Es wird kein PHP und keine Datenbank gebraucht.
+Die Quelle liegt auf GitHub (knoebber-de/moment-mal), live ist die Seite unter https://knoebber.de
+(Hosting: ALL-INKL.COM, Ordner `/knoebber.de/`).
+
+Jede Änderung auf dem Zweig `main` baut GitHub automatisch (`npm run build`) und lädt den Inhalt
+von `dist/` verschlüsselt (FTPS) auf den Server – siehe `.github/workflows/veroeffentlichen.yml`.
+Niemand muss dafür selbst etwas hochladen. Zugangsdaten liegen als GitHub-Secrets
+`FTP_USER` und `FTP_PASSWORD` (eigener FTP-Nutzer nur für `/knoebber.de/`).
+
+Favicon (oranger Punkt) und Homescreen-Icon (Asterisk) liegen in `public/`.
 
 Die Seite lädt nichts von fremden Servern: alle Schriften liegen in `assets/`, es gibt keine Cookies
 und kein Tracking.
 
-Vor dem Livegang: die orange markierten Platzhalter in `impressum.html` und `datenschutz.html` ausfüllen.
+Hosting: ALL-INKL.COM. Vor dem Livegang im KAS den Vertrag zur Auftragsverarbeitung abschließen (die Datenschutzerklärung nennt ihn).

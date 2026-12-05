@@ -297,6 +297,21 @@ const dotHit = document.getElementById('dot-hit');
 // diameter of the logo's circle (●) as rendered in the header, in CSS px
 const DOT_SCALE = 2;
 const DOT_DROP = 0.04; // how far below the orbit's centre the dot sits (share of viewport height)
+// Every few seconds the dot beats twice, like a heart, as a quiet hint that
+// it can be clicked: a short swell, a smaller second one, then rest.
+let dotBase = 1; // the dot's scale at rest
+const BEAT_EVERY = 5.5; // seconds
+const BEAT_LEN = 0.26; // one swell
+const BEAT_SIZE = 0.11; // how much it grows
+function heartbeat() {
+  if (reducedMotion.matches) return 1;
+  const t = (simTime + BEAT_EVERY - 2) % BEAT_EVERY; // the first beat comes 2 s in
+  const swell = (start, amp) => {
+    const x = (t - start) / BEAT_LEN;
+    return x > 0 && x < 1 ? amp * Math.sin(Math.PI * x) ** 2 : 0;
+  };
+  return 1 + BEAT_SIZE * (swell(0, 1) + swell(BEAT_LEN + 0.06, 0.6));
+}
 function bulletDiameter() {
   return document.querySelector('.mail .bullet').getBoundingClientRect().width;
 }
@@ -335,7 +350,8 @@ function layout() {
   // dot: same on-screen size as the header bullet, at any viewport
   const pxPerUnit = h / (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   const dotPx = bulletDiameter() * DOT_SCALE;
-  dot.scale.setScalar(dotPx / 2 / pxPerUnit);
+  dotBase = dotPx / 2 / pxPerUnit;
+  dot.scale.setScalar(dotBase * heartbeat());
   dot.position.set(0, (-DOT_DROP * h) / pxPerUnit, 0);
   dotHit.style.setProperty('--size', `${Math.max(48, dotPx + 12)}px`);
   camera.updateMatrixWorld();
@@ -383,6 +399,7 @@ function apply() {
   orbit.rotation.z = baseRoll + orient.roll;
   spinner.rotation.y = PHASE + travel;
   backdrop.follow(orient, travel);
+  dot.scale.setScalar(dotBase * heartbeat());
   renderer.render(scene, camera);
   frames++;
 }
@@ -731,9 +748,12 @@ window.__momentMal = {
   get speed() {
     return speed;
   },
+  get dotPulse() {
+    return heartbeat();
+  },
   get dotRadiusPx() {
     // the dot sits at the origin and is never rotated
-    return toScreen(dot.position).distanceTo(toScreen(dot.position.clone().setX(dot.scale.x)));
+    return toScreen(dot.position).distanceTo(toScreen(dot.position.clone().setX(dotBase)));
   },
   get dotDropPx() {
     return toScreen(dot.position).y - toScreen(new THREE.Vector3()).y;

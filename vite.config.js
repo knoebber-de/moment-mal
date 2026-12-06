@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => ({
   // knoebber-de.github.io/moment-mal/
   base: './',
   build: {
+    // lists the licences of the bundled fonts and three.js (OFL/MIT ask for it)
+    license: { fileName: 'lizenzen.txt' },
     rollupOptions: {
       // the start page plus the two legal pages
       input: { main: 'index.html', impressum: 'impressum.html', datenschutz: 'datenschutz.html' },

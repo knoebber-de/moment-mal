@@ -69,18 +69,21 @@ async function run(name, contextOpts, isMobile) {
   check(errors.length === 0, `no console/page errors ${errors.join(' | ')}`);
   check(s.canvas[0] === s.viewport[0] && s.canvas[1] === s.viewport[1], `canvas fills viewport ${s.canvas}`);
   check(!s.overflowX && !s.overflowY, 'no scrollable overflow');
-  check(s.text === 'sebastian●knœbber photo graphic life Impressum Datenschutz', `only header + nav text: "${s.text}"`);
+  check(s.text === 'sebastian●knœbber photo graphic life §', `only header + nav text: "${s.text}"`);
   check(s.mail === 'mailto:sebastian@knoebber.de', `mail link ${s.mail}`);
-  const legal = await page.evaluate(async () =>
-    Promise.all(
-      [...document.querySelectorAll('.legal a')].map(async (a) => {
-        const r = await fetch(a.href);
-        const html = await r.text();
-        return `${r.status} ${/<title>([^<]*)/.exec(html)?.[1] ?? ''}`;
-      }),
-    ),
-  );
-  check(legal.length === 2 && legal.every((l) => l.startsWith('200 ')), `Impressum and Datenschutz reachable (${legal.join(' | ')})`);
+  const legal = await page.evaluate(async () => {
+    const a = document.querySelector('.legal');
+    const html = await (await fetch(a.href)).text();
+    const ds = await (await fetch(new URL('datenschutz.html', location.href))).text();
+    return {
+      label: a.getAttribute('aria-label'),
+      title: /<title>([^<]*)/.exec(html)?.[1] ?? '',
+      both: html.includes('id="impressum"') && html.includes('id="datenschutz"'),
+      redirect: ds.includes('impressum.html#datenschutz'),
+    };
+  });
+  check(legal.label === 'Impressum & Datenschutz' && legal.title.startsWith('Impressum &amp; Datenschutz') && legal.both && legal.redirect,
+    `§ leads to one page with Impressum and Datenschutz (${JSON.stringify(legal)})`);
   await page.click('.mail', { noWaitAfter: true });
   let toast = '';
   for (let i = 0; i < 30 && !toast; i++) {

@@ -106,34 +106,34 @@ a:focus-visible {
   vertical-align: baseline;
 }
 
-/* Impressum and Datenschutz: small, bottom left, in the navigation's ink */
+/* Impressum & Datenschutz: one §, bottom left, in the corner asterisk's size;
+   the navigation's ink at half strength, full on hover and focus */
 .legal {
   position: fixed;
   z-index: 6;
   left: var(--gutter);
   bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
-  display: flex;
-  flex-direction: column;
-  gap: 0.35em;
+  display: block;
+  width: 1em;
+  height: 1em;
   color: var(--ink);
-  font-family: 'Inter', Helvetica, Arial, sans-serif;
-  font-weight: 700;
-  font-size: clamp(10px, 0.75vw, 12px);
-  font-weight: 400;
-  line-height: 1;
+  font-size: clamp(15px, 1.3vw, 20px);
   opacity: 0.5;
   transition: opacity 0.2s ease;
 }
 
-.legal:is(:hover, :focus-within) {
-  opacity: 1;
+/* the glyph is scaled so it fills the same 1em square as the asterisk */
+.legal span {
+  display: block;
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 1.1em;
+  line-height: 1;
+  translate: -0.04em -0.08em;
 }
 
-@media (min-width: 768px) {
-  .legal {
-    flex-direction: row;
-    gap: 1.6em;
-  }
+.legal:is(:hover, :focus-visible) {
+  opacity: 1;
 }
 
 /* brief note when the mail address was copied instead of opened */

@@ -46,7 +46,7 @@ npm run preview  # dist/ lokal ansehen
 - `src/snow.js` – Schneefall der Asterisken (lokal eingebundene Schriften, langsam drehend)
 - `src/head.js` – Seite life: Gesicht aus großen schwarzen Rasterpunkten über der Vita, blickt immer nach vorn; wendet sich am Desktop dem Cursor zu, lässt sich per Klick/Touch etwas wegdrücken und federt zurück, am Handy leichte Neigung; im Schneemodus bekommt er eine orange Zipfelmütze und einen längeren Bart
 - `src/head-data.js` – die ~2000 Punkte des Gesichts (einmalig aus dem Porträt vor grauer Wand berechnet: Position mit Tiefe, Punktgröße)
-- `impressum.html`, `datenschutz.html`, `src/legal.js`, `src/legal.css` – Rechtliches (Impressum und Datenschutzerklärung, Hosting bei ALL-INKL.COM)
+- `impressum.html`, `src/legal.js`, `src/legal.css` – Rechtliches: eine Seite „Impressum & Datenschutz“ (Desktop: Datenschutz links, Impressum rechts; Handy: Impressum zuerst), erreichbar über das § unten links; `datenschutz.html` leitet auf `impressum.html#datenschutz` weiter
 - `src/asterisk.js` – Form des Asterisks ohne rechten Arm (Eck-Button)
 - `src/backdrop.js` – leichte, zweilagige Struktur im Hintergrund (einmalig vorberechnet)
 - `src/input.js` – Maus/Touch (Band greifen, Fläche ziehen), Mausrad, Tastatur, Neigungssensor

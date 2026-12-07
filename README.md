@@ -68,4 +68,4 @@ Favicon (oranger Punkt) und Homescreen-Icon (Asterisk) liegen in `public/`.
 Die Seite lädt nichts von fremden Servern: alle Schriften liegen in `assets/`, es gibt keine Cookies
 und kein Tracking.
 
-Hosting: ALL-INKL.COM. Vor dem Livegang im KAS den Vertrag zur Auftragsverarbeitung abschließen (die Datenschutzerklärung nennt ihn).
+Hosting: ALL-INKL.COM. Der Vertrag zur Auftragsverarbeitung besteht seit 04.12.2026 (MembersArea → Stammdaten → Auftragsverarbeitung). Zugriffslogs sind im KAS abgeschaltet (Einstellungen → Logs & Statistiken); wer das ändert, muss die Datenschutzerklärung anpassen.

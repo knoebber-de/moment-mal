@@ -189,44 +189,55 @@ export function createTiltSensor(stage, onChange, onShake) {
 }
 
 // Wild mouse scribbling (easter egg): the cursor dashes back and forth,
-// changing direction again and again within a short time.
-const SCRIBBLE_STROKE = 70; // px of travel that make one stroke
-const SCRIBBLE_TURNS = 6; // sharp turns needed …
-const SCRIBBLE_WINDOW = 1300; // … within this many ms
+// reversing its direction again and again within a short time. A reversal
+// counts once the cursor has run at least a short way in one direction and
+// then heads back; small, quick wiggles count as much as big sweeps.
+const SCRIBBLE_LEG = 30; // px the cursor must run before a reversal counts
+const SCRIBBLE_TURNS = 5; // reversals needed …
+const SCRIBBLE_WINDOW = 1500; // … within this many ms
+const SCRIBBLE_PATH = 600; // px the cursor must cover in that time
 
 export function createScribbleSensor(onScribble) {
-  let acc = { x: 0, y: 0 };
-  let prev = null; // direction of the last stroke
-  let strokeStart = 0;
-  let turns = [];
+  let leg = { x: 0, y: 0 }; // way run since the last reversal
   let last = null;
+  let turns = [];
+  let path = []; // [time, px] of recent moves
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || e.buttons) return;
     const now = performance.now();
-    if (!acc.x && !acc.y) strokeStart = now;
-    if (last) {
-      acc.x += e.clientX - last.x;
-      acc.y += e.clientY - last.y;
-    }
-    last = { x: e.clientX, y: e.clientY };
-    const len = Math.hypot(acc.x, acc.y);
-    if (len < SCRIBBLE_STROKE) return;
-    const dir = { x: acc.x / len, y: acc.y / len };
-    const quick = now - strokeStart < 250; // a slow stroke is not wild
-    acc = { x: 0, y: 0 };
-    if (!quick) {
-      prev = null;
+    const p = { x: e.clientX, y: e.clientY };
+    if (!last || now - last.t > 200) {
+      // a pause ends any scribble
+      last = { ...p, t: now };
+      leg = { x: 0, y: 0 };
       turns = [];
+      path = [];
       return;
     }
-    if (prev && dir.x * prev.x + dir.y * prev.y < -0.4) {
+    const dx = p.x - last.x;
+    const dy = p.y - last.y;
+    last = { ...p, t: now };
+    const step = Math.hypot(dx, dy);
+    if (step < 1) return;
+    path = path.filter(([t]) => now - t < SCRIBBLE_WINDOW);
+    path.push([now, step]);
+    const run = Math.hypot(leg.x, leg.y);
+    const back = run > 0 && (dx * leg.x + dy * leg.y) / (step * run) < -0.5;
+    if (back && run >= SCRIBBLE_LEG) {
       turns = turns.filter((t) => now - t < SCRIBBLE_WINDOW);
       turns.push(now);
-      if (turns.length >= SCRIBBLE_TURNS) {
+      leg = { x: dx, y: dy };
+      const covered = path.reduce((sum, [, d]) => sum + d, 0);
+      if (turns.length >= SCRIBBLE_TURNS && covered >= SCRIBBLE_PATH) {
         turns = [];
+        path = [];
         onScribble();
       }
+    } else if (back) {
+      leg = { x: dx, y: dy }; // jitter, not yet a stroke: start afresh
+    } else {
+      leg.x += dx;
+      leg.y += dy;
     }
-    prev = dir;
   });
 }

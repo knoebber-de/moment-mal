@@ -19,6 +19,8 @@ Bedienung:
 - Mausrad/Trackpad und Pfeiltasten: Schriftzug weiterbewegen; Umschalt + Pfeiltasten: Lage
 - Handy zusätzlich: Gerät neigen (nur über HTTPS, siehe unten)
 - Asterisk unten rechts: Asterisken aus 18 Schriften (14 Google Fonts lokal eingebunden, dazu die vier der Seite; mit allen Zacken) schneien über die Seite, der Schriftzug wechselt – von der hinteren, unscharfen Seite ausgehend – zu HAPPY NEW YEAR; erneuter Klick schaltet zurück
+- Easter-Egg: Handy schütteln oder mit der Maus wild hin und her kritzeln – das Schriftband fliegt in seine Buchstaben auseinander, die einzeln zurückkehren; danach steht es wieder wie direkt nach dem Laden (nicht bei „Bewegung reduzieren“; das Schütteln braucht wie die Neigung HTTPS und auf dem iPhone die Freigabe „Bewegung & Ausrichtung“)
+- Easter-Egg auf life: Klick auf den Kopf – er zwinkert kurz mit einem Auge (auch mit Zipfelmütze)
 - Klick auf den orangen Mittelpunkt (oder Tab + Enter): generatives Poster im Stil der Schweizer Grafik, jedes Mal neu (DESIGN IST NICHT KUNST IST NICHT DESIGN, in Worten oder mit gezeichnetem ≠, dazu als Erklärung je Poster entweder „Design funktioniert. Kunst beschäftigt.“ oder „Design muss funktionieren. Kunst muss beschäftigen.“; acht Kompositionen, sieben Farbkombinationen; flach oder mit Struktur als Bänder bzw. Rauch), gerahmt, unter Header und Navigation; Klick aufs Poster oder Esc führt zurück
 
 Neigungssensor am Handy testen (braucht HTTPS):

@@ -355,6 +355,44 @@ async function run(name, contextOpts, isMobile) {
     check((await mm(() => window.__momentMal.frames)) === f0, 'reduced motion → scene rests without input');
   }
 
+  // Easter egg: wild scribbling (desktop) or shaking (phone) bursts the band
+  // into its letters; they fly back and the band rests as after loading.
+  if (!reduced) {
+    await mm((phone) => {
+      const wait = (ms) => { const t = performance.now(); while (performance.now() - t < ms); };
+      if (phone) {
+        for (let i = 0; i < 5; i++) {
+          window.dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration: { x: i % 2 ? 20 : -20, y: 0, z: 0 } }));
+          wait(110);
+        }
+      } else {
+        let x = 300;
+        for (let i = 0; i < 40; i++) {
+          x += Math.floor(i / 3) % 2 ? -40 : 40;
+          window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: x, clientY: 300 + (i % 2) * 10 }));
+          wait(16);
+        }
+      }
+    }, isMobile);
+    const bs = await mm(() => window.__momentMal.burst);
+    check(bs.active && bs.count === 1, `${isMobile ? 'shaking' : 'wild scribbling'} bursts the band into its letters`);
+    await page.screenshot({ path: `${shots}${name}-6-burst.png` });
+    const t0 = Date.now();
+    while ((await mm(() => window.__momentMal.burst.active)) && Date.now() - t0 < 120000) await sleep(300);
+    const after = await progress();
+    check(!(await mm(() => window.__momentMal.burst.active)) && Math.abs(after) < 0.05, `…and it puts itself together where it stood after loading (${after.toFixed(3)})`);
+  }
+
+  // Easter egg: a click on the head under life makes it wink.
+  if (!reduced) {
+    await page.click('.site-nav a[href="#life"]');
+    await sleep(1500);
+    await page.click('.page-life .head canvas');
+    await sleep(300);
+    const winks = await mm(() => document.querySelector('.page-life .head').dataset.winks);
+    check(winks === '1', `click on the head: it winks (${winks})`);
+  }
+
   check(foreign.size === 0, `no requests to other servers ${[...foreign].join(', ')}`);
   await ctx.close();
 }

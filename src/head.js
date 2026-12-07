@@ -27,6 +27,28 @@ const ORANGE = '#ff5a14';
 const XMAS_TIME = 1.1; // seconds for the hat to land and the beard to grow
 const HAIR_LINE = -0.56; // originals above this disappear under the hat
 
+// A click on the face makes it wink: its left eye (right as seen) closes
+// for a moment. Inside the glasses the eye's dots turn to skin, except for
+// a dark line along the closed lid, curved like a smile.
+const EYE = { x: 0.245, y: -0.088, rx: 0.15, ry: 0.072 };
+const LID = (x) => -0.082 + 0.03 * (1 - ((x - EYE.x) / EYE.rx) ** 2);
+const WINK = { close: 0.08, hold: 0.14, open: 0.16 }; // seconds
+const WINK_LEN = WINK.close + WINK.hold + WINK.open;
+
+// size of each dot with the eye closed, or -1 where nothing changes
+function closedEye(pts) {
+  const out = new Float32Array(pts.length / 4).fill(-1);
+  for (let i = 0; i < out.length; i++) {
+    const x = pts[i * 4];
+    const y = pts[i * 4 + 1];
+    const e = ((x - EYE.x) / EYE.rx) ** 2 + ((y - EYE.y) / EYE.ry) ** 2;
+    if (e > 1) continue;
+    const onLid = Math.abs(y - LID(x)) < HEAD_STEP * 0.5 && Math.abs(x - EYE.x) < EYE.rx * 0.85;
+    out[i] = onLid ? 0.86 - 0.3 * ((x - EYE.x) / EYE.rx) ** 2 : 0.3;
+  }
+  return out;
+}
+
 // The extra dots of snow mode, on the face's own hexagonal grid.
 // Each: x, y, z, size, kind (0 beard, 1 hat), order (0..1, when it appears).
 function xmasDots() {
@@ -133,6 +155,16 @@ function init() {
   let extra = null; // the dots of snow mode, made on first use
   let raf = 0;
   let last = 0;
+  const shut = closedEye(pts);
+  let wink = -1; // seconds since the wink began; < 0: eyes open
+  let winks = 0;
+  const lid = () => {
+    if (wink < 0) return 0;
+    if (wink < WINK.close) return wink / WINK.close;
+    if (wink < WINK.close + WINK.hold) return 1;
+    const o = Math.min(1, (wink - WINK.close - WINK.hold) / WINK.open);
+    return 1 - o * o * (3 - 2 * o);
+  };
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -175,11 +207,13 @@ function init() {
     ctx.clearRect(0, 0, W, H);
     const ink = new Path2D();
     const hat = new Path2D();
+    const w = lid();
     for (let i = 0; i < n; i++) {
       const k = i * 4;
       const y = pts[k + 1];
       // the hair disappears under the hat
-      const size = y < HAIR_LINE ? pts[k + 3] * Math.max(0, 1 - e * 1.6) : pts[k + 3];
+      let size = y < HAIR_LINE ? pts[k + 3] * Math.max(0, 1 - e * 1.6) : pts[k + 3];
+      if (w > 0 && shut[i] >= 0) size += (shut[i] - size) * w;
       project(cy, sy, cp, sp, f, ox, oy, base, pts[k], y, pts[k + 2], size, ink);
     }
     if (xmas > 0) {
@@ -234,8 +268,14 @@ function init() {
       xmas = want > xmas ? Math.min(want, xmas + d) : Math.max(want, xmas - d);
     }
     holder.dataset.xmas = String(xmas);
+    if (wink >= 0) {
+      wink += dt;
+      if (wink >= WINK_LEN) wink = -1;
+    }
+    holder.dataset.winks = String(winks);
     draw();
     const settled =
+      wink < 0 &&
       xmas === want &&
       Math.abs(t.yaw - cur.yaw) < 1e-4 &&
       Math.abs(t.pitch - cur.pitch) < 1e-4 &&
@@ -268,7 +308,7 @@ function init() {
   /* click / touch and drag: push it a little; it springs back */
   canvas.addEventListener('pointerdown', (e) => {
     if (grab || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    grab = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    grab = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
@@ -279,6 +319,7 @@ function init() {
   canvas.addEventListener('pointermove', (e) => {
     if (!grab || e.pointerId !== grab.id) return;
     // the further it is pushed, the harder it gets (soft limit)
+    grab.moved = Math.max(grab.moved, Math.hypot(e.clientX - grab.x, e.clientY - grab.y));
     const soft = (d) => DRAG_LIMIT * Math.tanh((d * DRAG) / DRAG_LIMIT);
     drag.yaw = soft(e.clientX - grab.x);
     drag.pitch = -soft(e.clientY - grab.y);
@@ -286,6 +327,12 @@ function init() {
   });
   const end = (e) => {
     if (!grab || e.pointerId !== grab.id) return;
+    // a click (not a push): a wink
+    const click = e.type === 'pointerup' && grab.moved < 8 && performance.now() - grab.t < 500;
+    if (click && wink < 0) {
+      wink = still() ? WINK.close : 0; // reduced motion: shut, then open, no blink animation
+      winks++;
+    }
     grab = null;
     drag.yaw = drag.pitch = 0;
     holder.classList.remove('is-dragging');

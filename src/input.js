@@ -100,7 +100,12 @@ const SENSOR_GAIN = 0.6; // orbit radians per radian of phone tilt
 const SENSOR_LIMIT = 0.7; // max offset in radians either way
 const SENSOR_DEADZONE = 0.008; // ignore jitter below ~0.5°
 
-export function createTiltSensor(stage, onChange) {
+// Shaking the phone (easter egg): a few hard jolts within a second.
+const SHAKE_JOLT = 13; // m/s², without gravity
+const SHAKE_COUNT = 4;
+const SHAKE_WINDOW = 1000; // ms
+
+export function createTiltSensor(stage, onChange, onShake) {
   if (typeof window.DeviceOrientationEvent === 'undefined') return;
   if (!window.matchMedia('(pointer: coarse)').matches) return;
 
@@ -129,20 +134,99 @@ export function createTiltSensor(stage, onChange) {
     onChange(last.tilt, last.roll);
   };
 
+  let gravity = null;
+  let jolts = [];
+  const onMotion = (e) => {
+    let a = e.acceleration;
+    let x;
+    let y;
+    let z;
+    if (a && a.x !== null) [x, y, z] = [a.x, a.y, a.z];
+    else {
+      // no separate reading without gravity: take it out with a low-pass filter
+      a = e.accelerationIncludingGravity;
+      if (!a || a.x === null) return;
+      gravity = gravity ? gravity.map((g, i) => g + ([a.x, a.y, a.z][i] - g) * 0.1) : [a.x, a.y, a.z];
+      [x, y, z] = [a.x - gravity[0], a.y - gravity[1], a.z - gravity[2]];
+    }
+    if (Math.hypot(x, y, z) < SHAKE_JOLT) return;
+    const now = performance.now();
+    if (jolts.length && now - jolts[jolts.length - 1] < 90) return; // one jolt, several readings
+    jolts = jolts.filter((t) => now - t < SHAKE_WINDOW);
+    jolts.push(now);
+    if (jolts.length >= SHAKE_COUNT) {
+      jolts = [];
+      onShake();
+    }
+  };
+
   const start = () => window.addEventListener('deviceorientation', onOrientation);
+  const startMotion = () => onShake && window.addEventListener('devicemotion', onMotion);
 
   const ask = window.DeviceOrientationEvent.requestPermission;
+  const askMotion = window.DeviceMotionEvent && window.DeviceMotionEvent.requestPermission;
   if (typeof ask === 'function') {
-    // iOS: ask on the first tap / swipe end (a user gesture is required)
+    // iOS: ask on the first tap / swipe end (a user gesture is required).
+    // Tilt and motion share one prompt ("Motion & Orientation").
     const once = () => {
       stage.removeEventListener('touchend', once);
       ask
         .call(window.DeviceOrientationEvent)
         .then((state) => state === 'granted' && start())
         .catch(() => {});
+      if (typeof askMotion === 'function')
+        askMotion
+          .call(window.DeviceMotionEvent)
+          .then((state) => state === 'granted' && startMotion())
+          .catch(() => {});
+      else startMotion();
     };
     stage.addEventListener('touchend', once);
   } else {
     start();
+    startMotion();
   }
+}
+
+// Wild mouse scribbling (easter egg): the cursor dashes back and forth,
+// changing direction again and again within a short time.
+const SCRIBBLE_STROKE = 70; // px of travel that make one stroke
+const SCRIBBLE_TURNS = 6; // sharp turns needed …
+const SCRIBBLE_WINDOW = 1300; // … within this many ms
+
+export function createScribbleSensor(onScribble) {
+  let acc = { x: 0, y: 0 };
+  let prev = null; // direction of the last stroke
+  let strokeStart = 0;
+  let turns = [];
+  let last = null;
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    const now = performance.now();
+    if (!acc.x && !acc.y) strokeStart = now;
+    if (last) {
+      acc.x += e.clientX - last.x;
+      acc.y += e.clientY - last.y;
+    }
+    last = { x: e.clientX, y: e.clientY };
+    const len = Math.hypot(acc.x, acc.y);
+    if (len < SCRIBBLE_STROKE) return;
+    const dir = { x: acc.x / len, y: acc.y / len };
+    const quick = now - strokeStart < 250; // a slow stroke is not wild
+    acc = { x: 0, y: 0 };
+    if (!quick) {
+      prev = null;
+      turns = [];
+      return;
+    }
+    if (prev && dir.x * prev.x + dir.y * prev.y < -0.4) {
+      turns = turns.filter((t) => now - t < SCRIBBLE_WINDOW);
+      turns.push(now);
+      if (turns.length >= SCRIBBLE_TURNS) {
+        turns = [];
+        onScribble();
+      }
+    }
+    prev = dir;
+  });
 }

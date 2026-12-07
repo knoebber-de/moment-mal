@@ -6,7 +6,7 @@ import '@fontsource/anton/400.css';
 import './style.css';
 
 import * as THREE from 'three';
-import { createInput, createTiltSensor } from './input.js';
+import { createInput, createTiltSensor, createScribbleSensor } from './input.js';
 import { createBackdrop } from './backdrop.js';
 import { createPoster, COLORS } from './poster.js';
 import { createSnow } from './snow.js';
@@ -42,6 +42,12 @@ const TILT_RANGE = [0.04, 1.25]; // how far the orbit can be tipped by the viewe
 const AUTO_SPEED = 0.07; // radians per second the text keeps drifting on its own
 const SETTLE = 1.4; // seconds for the drift to ease in from rest
 const BRAKE = 0.35; // seconds for faster manual motion to brake down to the drift
+
+// Easter egg: shaking the phone or scribbling wildly with the mouse makes
+// the band burst into its letters; they come back one by one and the page
+// is where it was right after loading.
+const BURST = { out: 0.7, backAt: 1.5, stagger: 0.7, back: 1.5 }; // seconds
+const BURST_END = BURST.backAt + BURST.stagger + BURST.back;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -103,6 +109,10 @@ function buildTextTextures() {
   };
 
   const main = texture(unitW, (ctx, base) => ctx.fillText(PHRASE, space * 0.5 * scale, base));
+  // where each letter starts, as a share of one repetition (for the burst)
+  const letterStarts = (text, x0) =>
+    [...text].flatMap((ch, i) => (ch === ' ' ? [] : [x0 + probe.measureText(text.slice(0, i)).width]));
+  main.cuts = letterStarts(PHRASE, space * 0.5).map((x) => x / unitW);
 
   const words = FESTIVE_PHRASE.split(' ');
   const wordW = words.map((w) => probe.measureText(w).width);
@@ -121,6 +131,13 @@ function buildTextTextures() {
     });
   });
 
+  festive.cuts = [];
+  let wx = pause / 2;
+  words.forEach((w, i) => {
+    festive.cuts.push(...letterStarts(w, wx).map((x) => x / unit2));
+    wx += wordW[i] + space;
+  });
+
   return { main: { ...main, repeats: REPEATS }, festive: { ...festive, repeats } };
 }
 
@@ -133,13 +150,44 @@ const bandVert = /* glsl */ `
   varying vec3 vNormalV;
   varying vec3 vPosV;
   uniform float uMargin; // empty band above and below the type, in band heights
+  // easter egg: the band bursts into its letters and puts itself together
+  // again. Only the letter-by-letter geometry (see buildShards) has these.
+  uniform float uBurstT; // seconds since the burst began; < 0: at rest
+  uniform float uRadius;
+  attribute vec3 aCenter; // middle of the letter on the ring
+  attribute vec4 aRand; // 0..1 each
+  attribute vec3 aAxis; // the letter tumbles round this axis
+
+  vec3 rotate(vec3 v, vec3 k, float a) {
+    return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1.0 - cos(a));
+  }
+
   void main() {
     // the geometry is taller than the type so the blur can fade out
     // instead of being cut off; v = 0..1 still spans exactly the type
     vUv = vec2(uv.x, uv.y * (1.0 + 2.0 * uMargin) - uMargin);
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vec3 pos = position;
+    vec3 nrm = normal;
+    if (uBurstT >= 0.0) {
+      float t = uBurstT;
+      // out: fast, easing off; then a slow float; then back, one by one
+      float o = clamp(t / ${BURST.out.toFixed(3)}, 0.0, 1.0);
+      o = 1.0 - (1.0 - o) * (1.0 - o) * (1.0 - o);
+      float b = clamp((t - ${BURST.backAt.toFixed(3)} - aRand.w * ${BURST.stagger.toFixed(3)}) / ${BURST.back.toFixed(3)}, 0.0, 1.0);
+      b = b * b * b * (b * (b * 6.0 - 15.0) + 10.0);
+      float k = o * (1.0 - b) * (1.0 + 0.3 * min(t, ${BURST.backAt.toFixed(3)}) / ${BURST.backAt.toFixed(3)});
+      vec3 out_ = normalize(vec3(aCenter.x, 0.0, aCenter.z));
+      vec3 along = vec3(out_.z, 0.0, -out_.x);
+      vec3 offset = out_ * uRadius * (0.1 + 0.5 * aRand.x)
+        + vec3(0.0, 1.0, 0.0) * uRadius * (aRand.y - 0.5) * 1.2
+        + along * uRadius * (aRand.z - 0.5) * 0.6;
+      float spin = (aRand.w - 0.5) * 2.0 * 9.0 + sign(aRand.w - 0.5) * 2.0;
+      pos = aCenter + rotate(position - aCenter, aAxis, spin * k) + offset * k;
+      nrm = rotate(normal, aAxis, spin * k);
+    }
+    vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     vPosV = mv.xyz;
-    vNormalV = normalize(normalMatrix * normal);
+    vNormalV = normalize(normalMatrix * nrm);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -235,6 +283,63 @@ const BAND_H = 1;
 let bandMaterial;
 let phrases = null;
 const bandMeshes = [];
+let bandParts = []; // the two visible meshes (inside, outside)
+let bandGeo = null; // the whole ring
+
+// The same ring cut into its letters, each a separate strip with its own
+// centre, random numbers and tumbling axis: what flies apart in a burst.
+function buildShards(phrase) {
+  const cuts = [];
+  for (let r = 0; r < phrase.repeats; r++) for (const c of phrase.cuts) cuts.push((r + c) / phrase.repeats);
+  cuts.sort((a, b) => a - b);
+  const h = (BAND_H * (1 + 2 * BLUR_MARGIN)) / 2;
+  const pos = [];
+  const nrm = [];
+  const uv = [];
+  const center = [];
+  const rand = [];
+  const axis = [];
+  const index = [];
+  for (let i = 0; i < cuts.length; i++) {
+    const u0 = cuts[i];
+    const u1 = i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 1;
+    const segs = Math.max(2, Math.ceil((u1 - u0) * 512));
+    const mid = ((u0 + u1) / 2) * Math.PI * 2;
+    const c = [radius * Math.sin(mid), 0, radius * Math.cos(mid)];
+    const rnd = [Math.random(), Math.random(), Math.random(), Math.random()];
+    const ax = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+    const first = pos.length / 3;
+    for (let s = 0; s <= segs; s++) {
+      const u = u0 + ((u1 - u0) * s) / segs;
+      const th = u * Math.PI * 2;
+      for (const [y, v] of [[h, 1], [-h, 0]]) {
+        pos.push(radius * Math.sin(th), y, radius * Math.cos(th));
+        nrm.push(Math.sin(th), 0, Math.cos(th));
+        uv.push(u, v);
+        center.push(...c);
+        rand.push(...rnd);
+        axis.push(ax.x, ax.y, ax.z);
+      }
+    }
+    // same winding as THREE.CylinderGeometry
+    for (let s = 0; s < segs; s++) {
+      const a = first + s * 2;
+      const b = a + 1;
+      const cc = a + 3;
+      const d = a + 2;
+      index.push(a, b, d, b, cc, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aCenter', new THREE.Float32BufferAttribute(center, 3));
+  g.setAttribute('aRand', new THREE.Float32BufferAttribute(rand, 4));
+  g.setAttribute('aAxis', new THREE.Float32BufferAttribute(axis, 3));
+  g.setIndex(index);
+  return g;
+}
 
 function buildBand() {
   phrases = buildTextTextures();
@@ -260,6 +365,8 @@ function buildBand() {
       uLightDir: { value: new THREE.Vector3(-0.3, 0.6, 0.75).normalize() },
       uDepth: { value: new THREE.Vector2(1, 10) },
       uBlur: { value: BLUR },
+      uBurstT: { value: -1 },
+      uRadius: { value: radius },
     },
   });
   // A thin ring is hit at most once from outside (near arc) and once from
@@ -273,6 +380,8 @@ function buildBand() {
   outside.material.side = THREE.FrontSide;
   outside.renderOrder = 2;
   spinner.add(inside, outside);
+  bandParts = [inside, outside];
+  bandGeo = geo;
 
   // Grabbing uses the band's true height, not the blur margin: two
   // invisible stand-ins of the exact type band are what the pointer hits.
@@ -427,7 +536,23 @@ function step(now) {
     if (k >= 1) finishSwitch();
   }
 
-  if (!grab) {
+  if (burst) {
+    burst.t += dt;
+    bandMaterial.uniforms.uBurstT.value = burst.t;
+    // while the letters come home, the band turns back to where it stood
+    // after loading, and the drift starts again from rest
+    const k = THREE.MathUtils.clamp((burst.t - BURST.backAt) / (BURST.stagger + BURST.back), 0, 1);
+    if (k > 0) {
+      if (burst.from === null) {
+        burst.from = travel;
+        burst.to = Math.round(travel / (Math.PI * 2)) * Math.PI * 2;
+        drag.tilt = drag.roll = 0;
+      }
+      travel = burst.from + (burst.to - burst.from) * k * k * (3 - 2 * k);
+      speed = 0;
+    }
+    if (burst.t >= BURST_END) endBurst();
+  } else if (!grab) {
     // speed relaxes towards the drift: continuous, never a stop-and-start.
     // Faster (or opposite) motion brakes quickly; from rest it eases in.
     const c = cruise();
@@ -441,7 +566,7 @@ function step(now) {
   orient.roll = ease(orient.roll, o.roll, 0.2);
   apply();
 
-  const moving = speed !== 0 || cruise() !== 0 || !!switching;
+  const moving = speed !== 0 || cruise() !== 0 || !!switching || !!burst;
   const settled = orient.tilt === o.tilt && orient.roll === o.roll;
   if (moving || !settled) rafId = requestAnimationFrame(step);
   else lastTime = 0;
@@ -486,6 +611,30 @@ function finishSwitch() {
   }
 }
 
+let burst = null; // { t, from, to } while the letters are flying
+let bursts = 0; // how many there were (for the checks)
+
+function startBurst() {
+  if (burst || reducedMotion.matches || poster.isOpen || pages.isOpen || !bandMaterial) return;
+  grab = null;
+  const geo = buildShards(festive ? phrases.festive : phrases.main);
+  for (const m of bandParts) m.geometry = geo;
+  burst = { t: 0, from: null, to: 0 };
+  bandMaterial.uniforms.uBurstT.value = 0;
+  bursts++;
+  requestStep();
+}
+
+function endBurst() {
+  const geo = bandParts[0].geometry;
+  for (const m of bandParts) m.geometry = bandGeo;
+  geo.dispose();
+  travel = 0;
+  speed = 0;
+  burst = null;
+  bandMaterial.uniforms.uBurstT.value = -1;
+}
+
 function requestStep() {
   if (!rafId) rafId = requestAnimationFrame(step);
 }
@@ -500,7 +649,7 @@ const clampSpeed = (v) => THREE.MathUtils.clamp(v, -MAX_SPEED, MAX_SPEED);
 // Wheel and keys: a push. The extra speed adds up to the same distance as
 // before (delta), but arrives as momentum that glides into the drift.
 function nudge(delta) {
-  if (poster.isOpen) return;
+  if (poster.isOpen || burst) return;
   followDirection(delta);
   if (reducedMotion.matches) travel += delta;
   else speed = clampSpeed(speed + delta / BRAKE);
@@ -508,7 +657,7 @@ function nudge(delta) {
 }
 
 function turn(dTilt, dRoll) {
-  if (poster.isOpen) return;
+  if (poster.isOpen || burst) return;
   // keep the drag offset inside the allowed range so it never "winds up"
   const t = THREE.MathUtils.clamp(TILT_X + drag.tilt + dTilt, ...TILT_RANGE);
   drag.tilt = t - TILT_X;
@@ -542,6 +691,7 @@ function toScreen(v) {
 }
 
 function grabBand(x, y) {
+  if (burst) return false;
   const hit = pickBand(x, y);
   if (!hit) return false;
   grab = { local: spinner.worldToLocal(hit.point.clone()), x, y, t: performance.now(), v: 0 };
@@ -683,7 +833,8 @@ async function init() {
   requestStep(); // starts the slow drift (unless reduced motion is set)
 
   createInput(stage, { nudge, turn, grabBand, dragBand, releaseBand, overBand: (x, y) => !!pickBand(x, y) }, reducedMotion);
-  createTiltSensor(stage, setSensor);
+  createTiltSensor(stage, setSensor, startBurst);
+  createScribbleSensor(startBurst);
   route();
   window.addEventListener('hashchange', route);
   // the open item, clicked again, closes its page
@@ -777,6 +928,9 @@ window.__momentMal = {
   },
   get poster() {
     return { open: poster.isOpen, seed: poster.seed, info: poster.info };
+  },
+  get burst() {
+    return { active: !!burst, t: burst ? burst.t : 0, count: bursts };
   },
   get driftDirection() {
     return driftDir;

@@ -166,12 +166,12 @@ async function run(name, contextOpts, isMobile) {
     return {
       right: innerWidth - b.right, bottom: innerHeight - b.bottom, size: b.height,
       navSize: parseFloat(getComputedStyle(nav).fontSize),
-      color: getComputedStyle(document.getElementById('festive')).color === getComputedStyle(nav).color,
+      color: getComputedStyle(document.getElementById('festive')).color === getComputedStyle(document.querySelector('.mail .bullet')).backgroundColor,
       path: document.querySelector('#festive path').getAttribute('d').length,
     };
   });
   check(corner.right < 60 && corner.bottom < 60 && Math.abs(corner.size - corner.navSize) < 1 && corner.color && corner.path > 20,
-    `asterisk sits bottom right in the navigation's size and colour (${corner.size}px)`);
+    `asterisk sits bottom right in the navigation's size, coloured like the logo circle (${corner.size}px)`);
   await page.click('#festive');
   await sleep(600);
   const mid = await mm(() => window.__momentMal.festive);

@@ -156,8 +156,9 @@ a:focus-visible {
   opacity: 1;
 }
 
-/* the asterisk in the bottom-right corner, sized and coloured like the
-   navigation: starts the snow and the new-year greeting */
+/* the asterisk in the bottom-right corner, sized like the navigation and
+   coloured like the logo's circle (orange, cream on orange pages): starts
+   the snow and the new-year greeting */
 .festive {
   position: fixed;
   z-index: 6;
@@ -168,7 +169,7 @@ a:focus-visible {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: var(--bullet);
   font-size: clamp(15px, 1.3vw, 20px);
   line-height: 1;
   cursor: pointer;
@@ -182,7 +183,7 @@ a:focus-visible {
 }
 
 .festive:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--bullet);
   outline-offset: 4px;
 }
 

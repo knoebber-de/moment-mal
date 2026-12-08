@@ -409,6 +409,47 @@ await run(
   true,
 );
 
+// Guard against Nazi symbolism in the poster generator: the pure checks,
+// then a sweep over many seeds (random sheets and the work-in-progress
+// pages) for compositions that must never appear on a sheet.
+{
+  console.log('\n— poster guard —');
+  const { flagStripes, quarterSymmetric, COLORS } = await import('../src/poster.js');
+  const { black, cream, orange } = COLORS;
+  const cells = (...k) => new Set(k);
+  check(flagStripes([black, cream, orange]) && flagStripes([cream, orange, cream, black, cream]), 'black – cream – orange strips are caught (either way up)');
+  check(!flagStripes([cream, black, orange, black, cream]), 'other strip orders pass');
+  check(quarterSymmetric(cells('1,0', '0,1', '1,1', '2,1', '1,2'), 7, 3), 'a plus of cells is caught');
+  check(quarterSymmetric(cells('0,0', '2,0', '1,1', '0,2', '2,2'), 7, 3), 'a saltire of cells is caught');
+  const hooked = cells('2,0', '2,1', '2,2', '2,3', '2,4', '0,2', '1,2', '3,2', '4,2', '3,0', '4,3', '1,4', '0,1');
+  check(quarterSymmetric(hooked, 5, 5), 'a hooked cross of cells is caught');
+  check(!quarterSymmetric(cells('0,1', '6,1', '3,0', '2,2'), 7, 3), 'scattered cells pass');
+
+  const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
+  const page = await ctx.newPage();
+  await page.goto(url);
+  await page.waitForSelector('html[data-ready="true"]', { timeout: 30000 });
+  const bad = await page.evaluate(async () => {
+    const { drawPoster, WIP, COLORS: c } = await import('/src/poster.js');
+    const looks = [
+      { bg: c.orange, fg: c.black, accent: c.cream, ink: c.black, bullet: c.cream },
+      { bg: c.black, fg: c.cream, accent: c.orange, ink: c.cream, bullet: c.orange },
+    ];
+    const canvas = document.createElement('canvas');
+    const out = [];
+    for (let s = 0; s < 600; s++) {
+      const [W, H] = s % 2 ? [300, 520] : [520, 320];
+      const opts = s % 3 === 0 ? { content: WIP, palette: looks[s % 2] } : {};
+      const i = drawPoster(canvas, s, W, H, 1, 6, { top: 30, bottom: 20 }, opts);
+      const p = i.palette;
+      if (i.composition === 'ring' && (p.bg === c.orange || p.accent === c.cream || /SS/.test(i.content))) out.push(s);
+    }
+    return out;
+  });
+  check(bad.length === 0, `no roundel in flag colours or with SS over 600 seeds ${bad.join(',')}`);
+  await ctx.close();
+}
+
 await browser.close();
 await server.close();
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');

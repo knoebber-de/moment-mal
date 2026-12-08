@@ -75,6 +75,72 @@ const PALETTES = [
   { w: 1, bg: orange, fg: cream, accent: black, ink: black, bullet: cream },
 ];
 
+/* ------------------------------------------------------------------ */
+/* guard against Nazi symbolism                                        */
+/* ------------------------------------------------------------------ */
+
+// Black, cream and a red-orange, bars, discs and a grid: the material of
+// Swiss posters is also the material of Nazi iconography. Every sheet is
+// kept clear of these readings:
+// · NS flag / armband: a light disc on the orange sheet with black type in
+//   or round it. On orange sheets with a cream accent the forms are never
+//   discs. The ring (type run round a disc, read as a roundel) is never
+//   set on an orange sheet, nor round a cream disc on a black one.
+// · Ring with SS: letters set radially round a disc read as an emblem; a
+//   phrase holding "SS" (WORK IN PROGRESS) is never run round a ring.
+// · Schwarz-Weiß-Rot: three stacked strips black – cream – orange (either
+//   way up) are never set, counting the sheet's margins above and below.
+// · Celtic cross / crosshair: no hairline rule runs through the centre of
+//   a form, so line work never crosses a disc like a cross in a circle.
+// · Cross, swastika: filled cells never form a pattern that is symmetric
+//   under a quarter turn (plus, saltire, hooked cross) in any square window.
+
+// is the sheet orange with a cream accent: the NS flag's red, white, black
+const flagColours = (pal) => pal.bg === orange && pal.accent === cream;
+// may this composition be drawn on this sheet with this content?
+function allowed(compose, pal, content) {
+  if (compose === ring) return pal.bg !== orange && pal.accent !== cream && !/SS/i.test(content.loop);
+  return true;
+}
+
+// three neighbouring strips reading black – cream – orange, in either order
+export function flagStripes(colours) {
+  for (let i = 0; i + 2 < colours.length; i++) {
+    const [a, b, c] = colours.slice(i, i + 3);
+    if (b === cream && ((a === black && c === orange) || (a === orange && c === black))) return true;
+  }
+  return false;
+}
+
+// filled cells (a set of "col,row" keys) that show a pattern with a quarter
+// turn symmetry, of at least three cells, inside some square window of
+// three cells or more
+export function quarterSymmetric(filled, cx, cy) {
+  const has = (c, r) => filled.has(`${c},${r}`);
+  for (let n = 3; n <= Math.min(cx, cy); n++) {
+    for (let r0 = 0; r0 + n <= cy; r0++) {
+      for (let c0 = 0; c0 + n <= cx; c0++) {
+        let count = 0;
+        let symmetric = true;
+        for (let r = 0; r < n && symmetric; r++) {
+          for (let c = 0; c < n; c++) {
+            const v = has(c0 + c, r0 + r);
+            if (v) count++;
+            // rotated a quarter turn: (c, r) → (n-1-r, c)
+            if (v !== has(c0 + n - 1 - r, r0 + c)) {
+              symmetric = false;
+              break;
+            }
+          }
+        }
+        // lone cells are no symbol, and a solid block is just a field
+        if (symmetric && count >= 3 && count < n * n) return true;
+      }
+    }
+  }
+  return false;
+}
+
 
 /* ------------------------------------------------------------------ */
 /* randomness and structure                                            */
@@ -357,7 +423,9 @@ function tools(ctx, W, H, rand, reserve, pal, style, content) {
   };
 
   // geometric forms: the disc and its Bauhaus relatives
-  const kindOf = () => pick(['disc', 'disc', 'disc', 'square', 'half', 'quarter']);
+  // (no light disc on the orange sheet: see the guard above)
+  const kindOf = () =>
+    flagColours(pal) ? pick(['square', 'half', 'quarter']) : pick(['disc', 'disc', 'disc', 'square', 'half', 'quarter']);
   const shape = (f, color, textured = false) => {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -450,6 +518,8 @@ function linework(t, pal, form) {
     const n = Math.floor(t.range(2, 5));
     for (let i = 0; i < n; i++) {
       const y = t.rowY(Math.floor(t.range(1, t.rows)));
+      // never through a form's centre: no cross in a circle (see the guard)
+      if (form && Math.abs(y - form.y) < form.r * 0.35) continue;
       t.line(t.m, y, t.W - t.m, y, t.faint);
     }
   }
@@ -584,8 +654,17 @@ function cells(t, pal) {
   const font = t.pick(['anton', 'anybody', 'inter']);
   const n = chars.length;
   // the two ≠ are always set off in the accent; a few letters join them
-  const inverted = new Set([...chars.keys()].filter((i) => chars[i] === NEQ));
-  for (let i = Math.floor(t.range(0, 4)); i > 0; i--) inverted.add(Math.floor(t.range(0, n)));
+  const signs = [...chars.keys()].filter((i) => chars[i] === NEQ);
+  // filled cells never make a cross or hooked cross (see the guard): draw
+  // the extra letters again until they don't, else keep only the ≠
+  const pattern = (set) => new Set([...set].map((i) => `${items[i].col},${items[i].row}`));
+  let inverted;
+  for (let tries = 0; tries < 12; tries++) {
+    inverted = new Set(signs);
+    for (let i = Math.floor(t.range(0, 4)); i > 0; i--) inverted.add(Math.floor(t.range(0, n)));
+    if (!quarterSymmetric(pattern(inverted), cx, cy)) break;
+    inverted = new Set(signs);
+  }
   const textured = t.chance(0.5);
   const italic = t.chance(0.15) ? Math.floor(t.range(0, n)) : -1;
   const lowerItalic = t.chance(0.7);
@@ -694,14 +773,27 @@ function strips(t, pal) {
   const weights = words.map(() => t.range(0.6, 1.7));
   const sum = weights.reduce((a, b) => a + b, 0);
   const avail = t.innerH - gap * (words.length - 1);
+  // the strips' fills, never two alike in a row, and never black – cream –
+  // orange as a stack, the margins above and below counted (see the guard)
+  const colourOf = { accent: pal.accent, ink: pal.fg, field: pal.bg };
+  let fills;
+  for (let tries = 0; tries < 40; tries++) {
+    fills = [];
+    let prev = null;
+    words.forEach(() => {
+      let fill;
+      do fill = t.pick(['accent', 'ink', 'field', 'field']);
+      while (fill === prev);
+      fills.push((prev = fill));
+    });
+    if (!flagStripes([pal.bg, ...fills.map((f) => colourOf[f]), pal.bg])) break;
+    // fallback: no accent strip at all, only ink and field taking turns
+    fills = words.map((_, i) => (i % 2 ? 'field' : 'ink'));
+  }
   let y = t.y0;
-  let prev = null;
   words.forEach((w, i) => {
     const h = (weights[i] / sum) * avail;
-    let fill;
-    do fill = t.pick(['accent', 'ink', 'field', 'field']);
-    while (fill === prev);
-    prev = fill;
+    const fill = fills[i];
     const x = t.m;
     const width = t.W - 2 * t.m;
     const { ctx } = t;
@@ -838,13 +930,19 @@ export function drawPoster(canvas, seed, W, H, dpr, frame = 0, reserve = { top: 
   const ctx = canvas.getContext('2d');
   const rand = mulberry32(seed);
   const pal = opts.palette || weighted(PALETTES, rand);
-  const compose = COMPOSITIONS[Math.floor(rand() * COMPOSITIONS.length)];
+  let compose = COMPOSITIONS[Math.floor(rand() * COMPOSITIONS.length)];
 
   // how the background's structure appears on this sheet
   const darkSheet = pal.bg === black;
   // graphic first: flat bands, a plain sheet, now and then soft smoke
   const mode = opts.mode || ['bands', 'bands', 'none', 'none', 'smoke'][Math.floor(rand() * 5)];
   const content = opts.content || CONTENT[rand() < 0.5 ? 'neq' : 'words'];
+  // a composition that could read as Nazi symbolism here is drawn again
+  // from the ones that can't (see the guard)
+  if (!allowed(compose, pal, content)) {
+    const ok = COMPOSITIONS.filter((c) => allowed(c, pal, content));
+    compose = ok[Math.floor(rand() * ok.length)];
+  }
   const tint = darkSheet ? cream : black;
   const strength = {
     smoke: darkSheet ? 0.12 : 0.17,

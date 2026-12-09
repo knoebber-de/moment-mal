@@ -20,7 +20,7 @@ Bedienung:
 - Handy zusätzlich: Gerät neigen (nur über HTTPS, siehe unten)
 - Asterisk unten rechts: Asterisken aus 18 Schriften (14 Google Fonts lokal eingebunden, dazu die vier der Seite; mit allen Zacken) schneien über die Seite, der Schriftzug wechselt – von der hinteren, unscharfen Seite ausgehend – zu HAPPY NEW YEAR; erneuter Klick schaltet zurück
 - Easter-Egg: Handy schütteln oder mit der Maus wild hin und her kritzeln – das Schriftband fliegt in seine Buchstaben auseinander, die einzeln zurückkehren; danach steht es wieder wie direkt nach dem Laden (nicht bei „Bewegung reduzieren“; das Schütteln braucht wie die Neigung HTTPS und auf dem iPhone die Freigabe „Bewegung & Ausrichtung“)
-- Easter-Egg auf life: Klick auf den Kopf – er zwinkert kurz mit einem Auge (auch mit Zipfelmütze)
+- Easter-Egg auf life: Klick auf den Kopf – er zwinkert kurz mit einem Auge (auch mit Nikolausmütze)
 - Klick auf den orangen Mittelpunkt (oder Tab + Enter): generatives Poster im Stil der Schweizer Grafik, jedes Mal neu (DESIGN IST NICHT KUNST IST NICHT DESIGN, in Worten oder mit gezeichnetem ≠, dazu als Erklärung je Poster entweder „Design funktioniert. Kunst beschäftigt.“ oder „Design muss funktionieren. Kunst muss beschäftigen.“; acht Kompositionen, sieben Farbkombinationen; flach oder mit Struktur als Bänder bzw. Rauch), gerahmt, unter Header und Navigation; Klick aufs Poster oder Esc führt zurück
 
 Neigungssensor am Handy testen (braucht HTTPS):
@@ -46,8 +46,8 @@ npm run preview  # dist/ lokal ansehen
 - `src/main.js` – 3D-Szene: Schriftband, Perspektive, oranger Punkt (doppelt so groß wie der ● im Logo), Bewegung mit Schwung, Greifen des Bands
 - `src/poster.js` – Poster-Generator (acht Kompositionen auf einem Spaltenraster, gezeichnetes ≠, Strukturfelder, Zufallssaat pro Klick); mit Schutz gegen NS-Anmutung: kein Kreis-Emblem in Rot-Weiß-Schwarz und keins mit „SS“, keine Streifenfolge Schwarz-Weiß-Rot, keine Linie als Kreuz durch einen Kreis, keine kreuz- oder hakenkreuzartigen Zellmuster
 - `src/snow.js` – Schneefall der Asterisken (lokal eingebundene Schriften, langsam drehend)
-- `src/head.js` – Seite life: Gesicht aus großen schwarzen Rasterpunkten über der Vita, blickt immer nach vorn; wendet sich am Desktop dem Cursor zu, lässt sich per Klick/Touch etwas wegdrücken und federt zurück, am Handy leichte Neigung; im Schneemodus bekommt er eine orange Zipfelmütze und einen längeren Bart
-- `src/head-data.js` – die ~2000 Punkte des Gesichts (einmalig aus dem Porträt vor grauer Wand berechnet: Position mit Tiefe, Punktgröße)
+- `src/head.js` – Seite life: Gesicht aus großen schwarzen Rasterpunkten über der Vita, blickt immer nach vorn; wendet sich am Desktop dem Cursor zu, lässt sich per Klick/Touch etwas wegdrücken und federt zurück, am Handy leichte Neigung; im Schneemodus fällt ihm eine Nikolausmütze auf den Kopf (einfarbig orangefarbener Stoff, Fellrand und Bommel im selben Raster schattiert; liegt auf der Kopfoberfläche und dreht mit); Klick zwinkert mit dem rechten Auge (aus einem zwinkernden Porträt)
+- `src/head-data.js` – die gut 4300 Punkte des Gesichts (einmalig aus dem Halbton-Porträt berechnet, auf dessen eigenem Punktraster; Augen aus einem zweiten, freundlicheren Porträt; Position mit Tiefe, Punktgröße)
 - `impressum.html`, `src/legal.js`, `src/legal.css` – Rechtliches: eine Seite „Impressum & Datenschutz“ (Desktop: Datenschutz links, Impressum rechts; Handy: Impressum zuerst), erreichbar über das § unten links; `datenschutz.html` leitet auf `impressum.html#datenschutz` weiter
 - `src/asterisk.js` – Form des Asterisks ohne rechten Arm (Eck-Button)
 - `src/backdrop.js` – leichte, zweilagige Struktur im Hintergrund (einmalig vorberechnet)

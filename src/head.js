@@ -30,8 +30,8 @@ const HAIR_LINE = -0.56; // originals above this disappear under the hat
 // A click on the face makes it wink: its left eye (right as seen) closes
 // for a moment. Inside the glasses the eye's dots turn to skin, except for
 // a dark line along the closed lid, curved like a smile.
-const EYE = { x: 0.245, y: -0.088, rx: 0.15, ry: 0.072 };
-const LID = (x) => -0.082 + 0.03 * (1 - ((x - EYE.x) / EYE.rx) ** 2);
+const EYE = { x: 0.22, y: -0.13, rx: 0.14, ry: 0.07 };
+const LID = (x) => -0.124 + 0.03 * (1 - ((x - EYE.x) / EYE.rx) ** 2);
 const WINK = { close: 0.08, hold: 0.14, open: 0.16 }; // seconds
 const WINK_LEN = WINK.close + WINK.hold + WINK.open;
 

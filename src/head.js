@@ -6,10 +6,10 @@
 // - click / touch and drag: push it a bit, it returns when let go
 // - scrolling the CV: it lowers its gaze a little, following the text
 // - phone: tilting the phone tips it slightly (once the sensor was allowed)
-// In snow mode (the asterisk in the corner) the head gets an orange Santa
-// hat dropped on and its beard grows longer; both made of the same dots.
+// In snow mode (the asterisk in the corner) a Santa hat drops onto the head:
+// orange cloth, white fur brim and bobble, shaded in the same halftone.
 
-import { HEAD_STEP, HEAD_DOTS } from './head-data.js';
+import { HEAD_STEP, HEAD_DOTS, HEAD_WINK } from './head-data.js';
 
 const FOLLOW = { yaw: 0.3, pitch: 0.22 }; // max turn towards the cursor (radians)
 const DRAG = 0.0035; // radians per pixel of dragging
@@ -24,103 +24,145 @@ const DIST = 8; // camera distance in face units (face = 2 high); far enough tha
 const DOT = 0.56; // dot radius at full size, share of the dot spacing
 
 const ORANGE = '#ff5a14';
-const XMAS_TIME = 1.1; // seconds for the hat to land and the beard to grow
-const HAIR_LINE = -0.56; // originals above this disappear under the hat
+const XMAS_TIME = 1.1; // seconds for the hat to land
 
-// A click on the face makes it wink: its left eye (right as seen) closes
-// for a moment. Inside the glasses the eye's dots turn to skin, except for
-// a dark line along the closed lid, curved like a smile.
-const EYE = { x: 0.22, y: -0.13, rx: 0.14, ry: 0.07 };
-const LID = (x) => -0.124 + 0.03 * (1 - ((x - EYE.x) / EYE.rx) ** 2);
-const WINK = { close: 0.08, hold: 0.14, open: 0.16 }; // seconds
+// A click on the face makes it wink: its left eye (right as seen) closes for
+// a moment, the closed eye taken from a winking portrait (HEAD_WINK).
+const WINK = { close: 0.08, hold: 0.22, open: 0.16 }; // seconds
 const WINK_LEN = WINK.close + WINK.hold + WINK.open;
 
-// size of each dot with the eye closed, or -1 where nothing changes
-function closedEye(pts) {
-  const out = new Float32Array(pts.length / 4).fill(-1);
-  for (let i = 0; i < out.length; i++) {
-    const x = pts[i * 4];
-    const y = pts[i * 4 + 1];
-    const e = ((x - EYE.x) / EYE.rx) ** 2 + ((y - EYE.y) / EYE.ry) ** 2;
-    if (e > 1) continue;
-    const onLid = Math.abs(y - LID(x)) < HEAD_STEP * 0.75 && Math.abs(x - EYE.x) < EYE.rx * 0.85;
-    out[i] = onLid ? 0.86 - 0.3 * ((x - EYE.x) / EYE.rx) ** 2 : 0.3;
+// The Santa hat, in face units (y down). It sits a little askew; its cloth
+// rises from a fur brim across the forehead and flops over to the right,
+// where the bobble hangs beside the head.
+const HAT = {
+  tilt: -0.1, // radians, around the brim's centre
+  pivot: [0, -0.6],
+  brimY: -0.6, // brim centre line at the front
+  brimArch: 0.07, // how much lower it sits at the sides
+  brimW: 0.63, // half width
+  brimH: 0.09, // half height
+  bobble: 0.125,
+};
+// the cloth's spine: a cubic curve from the brim up and over to the bobble
+const SPINE = [
+  [0, -0.64],
+  [-0.03, -1.38],
+  [0.42, -1.74],
+  [0.88, -1.08],
+];
+const spineAt = (t) => {
+  const u = 1 - t;
+  const a = u * u * u;
+  const b = 3 * u * u * t;
+  const c = 3 * u * t * t;
+  const d = t * t * t;
+  return [
+    a * SPINE[0][0] + b * SPINE[1][0] + c * SPINE[2][0] + d * SPINE[3][0],
+    a * SPINE[0][1] + b * SPINE[1][1] + c * SPINE[2][1] + d * SPINE[3][1],
+  ];
+};
+const clothR = (t) => 0.55 * (1 - t) ** 1.15 + 0.05;
+const SPINE_PTS = Array.from({ length: 161 }, (_, i) => {
+  const t = i / 160;
+  return [t, ...spineAt(t)];
+});
+const LIGHT = (() => {
+  const l = [-0.55, -0.6, 0.6];
+  const m = Math.hypot(...l);
+  return l.map((v) => v / m);
+})();
+
+// fluffy fur: the edge wobbles a little
+const fluff = (a, b) => 0.016 * Math.sin(a * 41 + b * 17) + 0.011 * Math.sin(a * 93 - b * 29 + 1.3);
+
+// From face space to the hat's own (untilted) space
+function toHat(x, y) {
+  const c = Math.cos(-HAT.tilt);
+  const s = Math.sin(-HAT.tilt);
+  const dx = x - HAT.pivot[0];
+  const dy = y - HAT.pivot[1];
+  return [HAT.pivot[0] + dx * c - dy * s, HAT.pivot[1] + dx * s + dy * c];
+}
+const brimLine = (hx) => HAT.brimY + HAT.brimArch * (hx / HAT.brimW) ** 2;
+
+// What of the hat lies at face point x, y: null, or
+// { kind: 1 cloth | 2 fur, ink: 0..1, z, order }
+function hatAt(x, y) {
+  const [hx, hy] = toHat(x, y);
+  const lam = (n) => Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+
+  // bobble
+  const tip = SPINE[3];
+  const bc = [tip[0] + 0.01, tip[1] + 0.04];
+  const bdx = hx - bc[0];
+  const bdy = hy - bc[1];
+  const br = Math.hypot(bdx, bdy) / (HAT.bobble + fluff(bdx * 3, bdy * 3) * 1.4);
+  if (br < 1) {
+    const nz = Math.sqrt(1 - br * br);
+    const n = [(bdx / HAT.bobble) * 0.9, (bdy / HAT.bobble) * 0.9, nz];
+    const shade = 1 - lam(n);
+    return { kind: 2, ink: 0.04 + 0.32 * shade ** 1.8, z: 0.42 + nz * 0.1, order: 1 };
   }
-  return out;
+
+  // brim: a rolled band of fur, its ends rounded
+  const yb = brimLine(hx);
+  const v = (hy - yb) / (HAT.brimH + fluff(hx, hy > yb ? 1 : -1));
+  const ex = Math.max(0, Math.abs(hx) - (HAT.brimW - HAT.brimH)) / HAT.brimH;
+  const rb = Math.hypot(ex, v);
+  if (rb < 1) {
+    const nz = Math.sqrt(1 - rb * rb);
+    const n = [Math.sign(hx) * ex * 0.8, v, nz];
+    const shade = 1 - lam(n);
+    const z = 0.64 * Math.sqrt(Math.max(0, 1 - (hx / 0.78) ** 2)) + 0.1 + nz * 0.05;
+    return { kind: 2, ink: 0.04 + 0.34 * shade ** 1.8, z, order: 0.15 };
+  }
+
+  // cloth: a soft tube along the spine, above the brim only
+  if (hy > yb || (hy > yb - 0.3 && Math.abs(hx) > HAT.brimW - 0.02)) return null;
+  let best = null;
+  for (const [t, cx, cy] of SPINE_PTS) {
+    const d = Math.hypot(hx - cx, hy - cy) / clothR(t);
+    if (d < 1 && (!best || d < best.d)) best = { d, t, cx, cy };
+  }
+  if (!best) return null;
+  const { d, t, cx, cy } = best;
+  const r = clothR(t);
+  const n = [(hx - cx) / r, (hy - cy) / r, Math.sqrt(Math.max(0, 1 - d * d))];
+  const shade = 1 - lam(n);
+  // a deep fold where it flops over, and the brim's shadow just above it
+  const fold = Math.exp(-(((t - 0.58) / 0.06) ** 2)) * 0.4;
+  const crinkle = 0.06 * Math.max(0, Math.sin(t * 23 + (hx - cx) * 9));
+  const shadow = Math.max(0, 1 - (yb - hy) / 0.07) * 0.22;
+  const ink = 0.16 + 0.72 * shade ** 1.3 + fold + crinkle + shadow;
+  const z = 0.22 + (1 - t) * 0.36 + n[2] * r * 0.55;
+  return { kind: 1, ink: Math.min(1, ink), z, order: 0.15 + t * 0.8 };
 }
 
-// The extra dots of snow mode, on the face's own square grid.
-// Each: x, y, z, size, kind (0 beard, 1 hat), order (0..1, when it appears).
-function xmasDots() {
+// is a dot of the face hidden under the hat?
+function underHat(x, y) {
+  if (hatAt(x, y)) return true;
+  const [hx, hy] = toHat(x, y);
+  return hy < brimLine(hx) && Math.abs(hx) < HAT.brimW;
+}
+
+// The hat's dots on the face's square grid.
+// Each: x, y, z, size, kind (1 cloth, 2 fur), order (0..1, when it lands).
+function hatDots() {
   const out = [];
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const tone = (v) => [0.28, 0.48, 0.68, 0.86, 1][Math.max(0, Math.min(4, Math.round(v * 4)))];
-
-  // the hat: a soft cone swept along a curve that flops over to the right,
-  // a fur brim across the forehead and a bobble at the tip
-  const C = (t) => [0.78 * t ** 1.8, -0.64 - 1.3 * t + 1.0 * t * t];
-  const R = (t) => 0.52 * (1 - t) ** 1.3 + 0.035;
-  const SAMPLES = Array.from({ length: 121 }, (_, i) => i / 120);
-  const tip = C(1);
-  const bob = [tip[0] + 0.03, tip[1] + 0.06];
-
-  const J0 = Math.floor(-1.5 / HEAD_STEP);
-  const J1 = Math.ceil(2.65 / HEAD_STEP);
-  const K = Math.ceil(1.02 / HEAD_STEP);
+  const J0 = Math.floor(-1.1 / HEAD_STEP);
+  const J1 = Math.ceil(0.75 / HEAD_STEP);
+  const K = Math.ceil(1.1 / HEAD_STEP);
   for (let j = J0; j <= J1; j++) {
     const y = -1 + j * HEAD_STEP;
     for (let k = -K; k <= K; k++) {
       const x = k * HEAD_STEP;
-
-      // bobble
-      const db = Math.hypot(x - bob[0], y - bob[1]);
-      if (db < 0.105) {
-        out.push(x, y, 0.32 + Math.sqrt(1 - (db / 0.105) ** 2) * 0.08, tone(0.85 + rnd() * 0.15), 1, 1);
-        continue;
-      }
-      // brim: a rolled band, rounded at both ends
-      const bw = 0.64;
-      const by = HAIR_LINE - 0.06;
-      const bh = 0.08;
-      const ex = Math.max(0, Math.abs(x) - (bw - bh));
-      if (Math.hypot(ex, y - by) < bh) {
-        const z = 0.55 * Math.sqrt(Math.max(0, 1 - (x / (bw + 0.05)) ** 2)) + 0.08;
-        out.push(x, y, z, tone(0.95 + rnd() * 0.1), 1, 0.15);
-        continue;
-      }
-      // cone (above the brim only)
-      if (y < by) {
-        let best = null;
-        for (const t of SAMPLES) {
-          const [cx, cy] = C(t);
-          const d = Math.hypot(x - cx, y - cy) / R(t);
-          if (d < 1 && (!best || d < best.d)) best = { d, t };
-        }
-        if (best) {
-          const { d, t } = best;
-          // rounder towards the edges, a darker crease where it flops
-          const crease = Math.max(0, 1 - Math.abs(t - 0.55) / 0.2) * 0.25;
-          const v = 0.3 + d ** 3 * 0.5 + crease + (rnd() - 0.5) * 0.12;
-          const z = 0.25 + (1 - t) * 0.2 + Math.sqrt(1 - d * d) * R(t) * 0.7;
-          out.push(x, y, z, tone(v), 1, 0.15 + t * 0.8);
-        }
-        continue;
-      }
-      // beard: hangs below the chin and ends in a soft point
-      if (y > 0.88) {
-        const u = (y - 0.88) / 0.6; // 0 at the chin, 1 at the tip
-        if (u > 1) continue;
-        const half = 0.31 * Math.cos((u * Math.PI) / 2) ** 0.8 + 0.02;
-        const e = Math.abs(x) / half;
-        if (e > 1) continue;
-        // frays out towards its edge and its tip, like the original beard
-        const fray = Math.max(e, u) ** 3;
-        if (fray > 0.35 && rnd() < fray * 0.5) continue;
-        const v = 1 - fray * 0.75 + (rnd() - 0.5) * 0.12;
-        const z = (0.2 - u * 0.12) * Math.sqrt(Math.max(0, 1 - e * e)) + 0.02;
-        out.push(x, y, z, tone(v), 0, u);
-      }
+      const h = hatAt(x, y);
+      if (!h) continue;
+      // a touch of grain, more in the fur
+      const grain = Math.sin(x * 311.7 + y * 157.3) * 43758.5453;
+      const noise = grain - Math.floor(grain) - 0.5;
+      const ink = Math.max(0, Math.min(1, h.ink + noise * (h.kind === 2 ? 0.1 : 0.06)));
+      out.push(x, y, h.z, Math.sqrt(ink) * 1.05, h.kind, h.order);
     }
   }
   return Float32Array.from(out);
@@ -151,11 +193,14 @@ function init() {
   let grab = null;
   const festiveButton = document.getElementById('festive');
   const xmasOn = () => festiveButton?.getAttribute('aria-pressed') === 'true';
-  let xmas = xmasOn() ? 1 : 0; // 0 plain, 1 hat on and beard grown
-  let extra = null; // the dots of snow mode, made on first use
+  let xmas = xmasOn() ? 1 : 0; // 0 plain, 1 hat on
+  let extra = null; // the hat's dots, made on first use
+  let hidden = null; // the face's dots under the hat
   let raf = 0;
   let last = 0;
-  const shut = closedEye(pts);
+  // size of each dot with the eye closed, or -1 where nothing changes
+  const shut = new Float32Array(n).fill(-1);
+  for (let k = 0; k < HEAD_WINK.length; k += 2) shut[HEAD_WINK[k]] = HEAD_WINK[k + 1];
   let wink = -1; // seconds since the wink began; < 0: eyes open
   let winks = 0;
   const lid = () => {
@@ -196,36 +241,39 @@ function init() {
     const sy = Math.sin(cur.yaw);
     const cp = Math.cos(cur.pitch);
     const sp = Math.sin(cur.pitch);
-    // ease the snow-mode change; the view widens to fit hat and beard
+    // ease the snow-mode change; the view widens and rises to fit the hat
     const e = xmas * xmas * (3 - 2 * xmas);
-    const span = 1 + 0.52 * e; // half the visible height, in face units
+    const span = 1 + 0.45 * e; // half the visible height, in face units
     // the face fills ~90% of the canvas height (or of its width, if narrower)
     const f = (Math.min(H, W * 1.2) * 0.45 * DIST) / span;
     const ox = W / 2;
-    const oy = H / 2;
+    const oy = H / 2 + ((0.42 * e * f) / DIST);
     const base = HEAD_STEP * DOT;
     ctx.clearRect(0, 0, W, H);
     const ink = new Path2D();
     const hat = new Path2D();
     const w = lid();
+    if (xmas > 0 && !extra) {
+      extra = hatDots();
+      hidden = new Uint8Array(n);
+      for (let i = 0; i < n; i++) hidden[i] = underHat(pts[i * 4], pts[i * 4 + 1]) ? 1 : 0;
+    }
     for (let i = 0; i < n; i++) {
       const k = i * 4;
-      const y = pts[k + 1];
       // the hair disappears under the hat
-      let size = y < HAIR_LINE ? pts[k + 3] * Math.max(0, 1 - e * 1.6) : pts[k + 3];
+      let size = hidden && hidden[i] ? pts[k + 3] * Math.max(0, 1 - e * 1.6) : pts[k + 3];
       if (w > 0 && shut[i] >= 0) size += (shut[i] - size) * w;
-      project(cy, sy, cp, sp, f, ox, oy, base, pts[k], y, pts[k + 2], size, ink);
+      project(cy, sy, cp, sp, f, ox, oy, base, pts[k], pts[k + 1], pts[k + 2], size, ink);
     }
     if (xmas > 0) {
-      if (!extra) extra = xmasDots();
       for (let k = 0; k < extra.length; k += 6) {
-        const isHat = extra[k + 4] === 1;
-        // the hat drops on from above; the beard grows downwards
-        const g = Math.max(0, Math.min(1, (xmas * 1.6 - extra[k + 5] * 0.6) / 1));
+        // the hat drops on from above, the brim first
+        const g = Math.max(0, Math.min(1, xmas * 1.6 - extra[k + 5] * 0.6));
         if (g <= 0) continue;
         const gg = g * g * (3 - 2 * g);
-        const drop = isHat ? (1 - gg) * -0.35 : 0;
-        project(cy, sy, cp, sp, f, ox, oy, base, extra[k], extra[k + 1] + drop, extra[k + 2], extra[k + 3] * gg, isHat ? hat : ink);
+        const drop = (1 - gg) * -0.35;
+        const cloth = extra[k + 4] === 1;
+        project(cy, sy, cp, sp, f, ox, oy, base, extra[k], extra[k + 1] + drop, extra[k + 2], extra[k + 3] * gg, cloth ? hat : ink);
       }
     }
     ctx.fillStyle = getComputedStyle(canvas).color || '#000';

@@ -7,7 +7,8 @@
 // - scrolling the CV: it lowers its gaze a little, following the text
 // - phone: tilting the phone tips it slightly (once the sensor was allowed)
 // In snow mode (the asterisk in the corner) a Santa hat drops onto the head:
-// orange cloth, white fur brim and bobble, shaded in the same halftone.
+// flat orange cloth, white fur brim and bobble shaded in the same halftone;
+// every dot of it lies just above the head's surface, so it turns with it.
 
 import { HEAD_STEP, HEAD_DOTS, HEAD_WINK } from './head-data.js';
 
@@ -35,33 +36,27 @@ const WINK_LEN = WINK.close + WINK.hold + WINK.open;
 // rises from a fur brim across the forehead and flops over to the right,
 // where the bobble hangs beside the head.
 const HAT = {
-  tilt: -0.1, // radians, around the brim's centre
-  pivot: [0, -0.6],
-  brimY: -0.6, // brim centre line at the front
-  brimArch: 0.07, // how much lower it sits at the sides
-  brimW: 0.63, // half width
-  brimH: 0.09, // half height
-  bobble: 0.125,
+  tilt: -0.08, // radians, around the brim's centre
+  pivot: [0, -0.62],
+  brimY: -0.62, // brim centre line at the front
+  brimArch: 0.05, // how much lower it sits at the sides
+  brimW: 0.56, // half width
+  brimH: 0.08, // half height
+  bobble: 0.1,
 };
-// the cloth's spine: a cubic curve from the brim up and over to the bobble
+// the cloth's spine: straight up, then a crisp bend over to the bobble
 const SPINE = [
-  [0, -0.64],
-  [-0.03, -1.38],
-  [0.42, -1.74],
-  [0.88, -1.08],
+  [0, -0.66],
+  [0.06, -1.36],
+  [0.56, -1.14],
 ];
 const spineAt = (t) => {
+  const [p, q, r] = SPINE;
   const u = 1 - t;
-  const a = u * u * u;
-  const b = 3 * u * u * t;
-  const c = 3 * u * t * t;
-  const d = t * t * t;
-  return [
-    a * SPINE[0][0] + b * SPINE[1][0] + c * SPINE[2][0] + d * SPINE[3][0],
-    a * SPINE[0][1] + b * SPINE[1][1] + c * SPINE[2][1] + d * SPINE[3][1],
-  ];
+  return [u * u * p[0] + 2 * u * t * q[0] + t * t * r[0], u * u * p[1] + 2 * u * t * q[1] + t * t * r[1]];
 };
-const clothR = (t) => 0.55 * (1 - t) ** 1.15 + 0.05;
+const clothR = (t) => 0.5 * (1 - t) + 0.035;
+const CLOTH_INK = 0.78; // the cloth is one flat tone
 const SPINE_PTS = Array.from({ length: 161 }, (_, i) => {
   const t = i / 160;
   return [t, ...spineAt(t)];
@@ -86,14 +81,14 @@ function toHat(x, y) {
 const brimLine = (hx) => HAT.brimY + HAT.brimArch * (hx / HAT.brimW) ** 2;
 
 // What of the hat lies at face point x, y: null, or
-// { kind: 1 cloth | 2 fur, ink: 0..1, z, order }
+// { kind: 1 cloth | 2 fur, ink: 0..1, z (height above the head), order }
 function hatAt(x, y) {
   const [hx, hy] = toHat(x, y);
   const lam = (n) => Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
 
   // bobble
-  const tip = SPINE[3];
-  const bc = [tip[0] + 0.01, tip[1] + 0.04];
+  const tip = SPINE[2];
+  const bc = [tip[0] + 0.03, tip[1] + 0.06];
   const bdx = hx - bc[0];
   const bdy = hy - bc[1];
   const br = Math.hypot(bdx, bdy) / (HAT.bobble + fluff(bdx * 3, bdy * 3) * 1.4);
@@ -101,7 +96,7 @@ function hatAt(x, y) {
     const nz = Math.sqrt(1 - br * br);
     const n = [(bdx / HAT.bobble) * 0.9, (bdy / HAT.bobble) * 0.9, nz];
     const shade = 1 - lam(n);
-    return { kind: 2, ink: 0.04 + 0.32 * shade ** 1.8, z: 0.42 + nz * 0.1, order: 1 };
+    return { kind: 2, ink: 0.04 + 0.32 * shade ** 1.8, z: 0.06 + nz * 0.06, order: 1 };
   }
 
   // brim: a rolled band of fur, its ends rounded
@@ -113,7 +108,7 @@ function hatAt(x, y) {
     const nz = Math.sqrt(1 - rb * rb);
     const n = [Math.sign(hx) * ex * 0.8, v, nz];
     const shade = 1 - lam(n);
-    const z = 0.64 * Math.sqrt(Math.max(0, 1 - (hx / 0.78) ** 2)) + 0.1 + nz * 0.05;
+    const z = 0.04 + nz * 0.04;
     return { kind: 2, ink: 0.04 + 0.34 * shade ** 1.8, z, order: 0.15 };
   }
 
@@ -125,17 +120,8 @@ function hatAt(x, y) {
     if (d < 1 && (!best || d < best.d)) best = { d, t, cx, cy };
   }
   if (!best) return null;
-  const { d, t, cx, cy } = best;
-  const r = clothR(t);
-  const n = [(hx - cx) / r, (hy - cy) / r, Math.sqrt(Math.max(0, 1 - d * d))];
-  const shade = 1 - lam(n);
-  // a deep fold where it flops over, and the brim's shadow just above it
-  const fold = Math.exp(-(((t - 0.58) / 0.06) ** 2)) * 0.4;
-  const crinkle = 0.06 * Math.max(0, Math.sin(t * 23 + (hx - cx) * 9));
-  const shadow = Math.max(0, 1 - (yb - hy) / 0.07) * 0.22;
-  const ink = 0.16 + 0.72 * shade ** 1.3 + fold + crinkle + shadow;
-  const z = 0.22 + (1 - t) * 0.36 + n[2] * r * 0.55;
-  return { kind: 1, ink: Math.min(1, ink), z, order: 0.15 + t * 0.8 };
+  const { t } = best;
+  return { kind: 1, ink: CLOTH_INK, z: 0.04, order: 0.15 + t * 0.8 };
 }
 
 // is a dot of the face hidden under the hat?
@@ -149,6 +135,26 @@ function underHat(x, y) {
 // Each: x, y, z, size, kind (1 cloth, 2 fur), order (0..1, when it lands).
 function hatDots() {
   const out = [];
+  // the head's surface depth around a point, so the hat sits on it when turned
+  const headZ = (x, y) => {
+    let sw = 0;
+    let sz = 0;
+    let near = Infinity;
+    let nz = 0;
+    for (let i = 0; i < HEAD_DOTS.length; i += 4) {
+      const d2 = (HEAD_DOTS[i] - x) ** 2 + (HEAD_DOTS[i + 1] - y) ** 2;
+      if (d2 < near) {
+        near = d2;
+        nz = HEAD_DOTS[i + 2];
+      }
+      if (d2 < 0.0625) {
+        const w = Math.exp(-d2 / 0.0072);
+        sw += w;
+        sz += w * HEAD_DOTS[i + 2];
+      }
+    }
+    return sw > 1e-3 ? sz / sw : nz;
+  };
   const J0 = Math.floor(-1.1 / HEAD_STEP);
   const J1 = Math.ceil(0.75 / HEAD_STEP);
   const K = Math.ceil(1.1 / HEAD_STEP);
@@ -158,11 +164,11 @@ function hatDots() {
       const x = k * HEAD_STEP;
       const h = hatAt(x, y);
       if (!h) continue;
-      // a touch of grain, more in the fur
+      // a touch of grain in the fur; the cloth stays flat
       const grain = Math.sin(x * 311.7 + y * 157.3) * 43758.5453;
-      const noise = grain - Math.floor(grain) - 0.5;
-      const ink = Math.max(0, Math.min(1, h.ink + noise * (h.kind === 2 ? 0.1 : 0.06)));
-      out.push(x, y, h.z, Math.sqrt(ink) * 1.05, h.kind, h.order);
+      const noise = h.kind === 2 ? (grain - Math.floor(grain) - 0.5) * 0.1 : 0;
+      const ink = Math.max(0, Math.min(1, h.ink + noise));
+      out.push(x, y, headZ(x, y) + h.z, Math.sqrt(ink) * 1.05, h.kind, h.order);
     }
   }
   return Float32Array.from(out);
@@ -243,11 +249,11 @@ function init() {
     const sp = Math.sin(cur.pitch);
     // ease the snow-mode change; the view widens and rises to fit the hat
     const e = xmas * xmas * (3 - 2 * xmas);
-    const span = 1 + 0.45 * e; // half the visible height, in face units
+    const span = 1 + 0.3 * e; // half the visible height, in face units
     // the face fills ~90% of the canvas height (or of its width, if narrower)
     const f = (Math.min(H, W * 1.2) * 0.45 * DIST) / span;
     const ox = W / 2;
-    const oy = H / 2 + ((0.42 * e * f) / DIST);
+    const oy = H / 2 + ((0.3 * e * f) / DIST);
     const base = HEAD_STEP * DOT;
     ctx.clearRect(0, 0, W, H);
     const ink = new Path2D();

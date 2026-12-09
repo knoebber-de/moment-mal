@@ -40,10 +40,14 @@ const HAT = {
   pivot: [0, -0.62],
   brimY: -0.62, // brim centre line at the front
   brimArch: 0.05, // how much lower it sits at the sides
-  brimW: 0.56, // half width
+  brimW: 0.68, // half width (in the hat's own units, before scale)
   brimH: 0.08, // half height
   bobble: 0.1,
+  scale: 0.82, // the whole hat, around the pivot
 };
+// the canvas reaches this share of the head's height above it, room for the hat
+// (see .head canvas in style.css)
+const ROOM = 0.14;
 // the cloth's spine: straight up, then a crisp bend over to the bobble
 const SPINE = [
   [0, -0.66],
@@ -55,7 +59,7 @@ const spineAt = (t) => {
   const u = 1 - t;
   return [u * u * p[0] + 2 * u * t * q[0] + t * t * r[0], u * u * p[1] + 2 * u * t * q[1] + t * t * r[1]];
 };
-const clothR = (t) => 0.5 * (1 - t) + 0.035;
+const clothR = (t) => 0.62 * (1 - t) + 0.035;
 const CLOTH_INK = 0.78; // the cloth is one flat tone
 const SPINE_PTS = Array.from({ length: 161 }, (_, i) => {
   const t = i / 160;
@@ -76,7 +80,7 @@ function toHat(x, y) {
   const s = Math.sin(-HAT.tilt);
   const dx = x - HAT.pivot[0];
   const dy = y - HAT.pivot[1];
-  return [HAT.pivot[0] + dx * c - dy * s, HAT.pivot[1] + dx * s + dy * c];
+  return [HAT.pivot[0] + (dx * c - dy * s) / HAT.scale, HAT.pivot[1] + (dx * s + dy * c) / HAT.scale];
 }
 const brimLine = (hx) => HAT.brimY + HAT.brimArch * (hx / HAT.brimW) ** 2;
 
@@ -247,13 +251,12 @@ function init() {
     const sy = Math.sin(cur.yaw);
     const cp = Math.cos(cur.pitch);
     const sp = Math.sin(cur.pitch);
-    // ease the snow-mode change; the view widens and rises to fit the hat
-    const e = xmas * xmas * (3 - 2 * xmas);
-    const span = 1 + 0.3 * e; // half the visible height, in face units
-    // the face fills ~90% of the canvas height (or of its width, if narrower)
-    const f = (Math.min(H, W * 1.2) * 0.45 * DIST) / span;
+    // the head keeps its place and size; the canvas reaches up above it
+    const Hh = H / (1 + ROOM);
+    // the face fills ~90% of the head's height (or of its width, if narrower)
+    const f = Math.min(Hh, W * 1.2) * 0.45 * DIST;
     const ox = W / 2;
-    const oy = H / 2 + ((0.3 * e * f) / DIST);
+    const oy = H - Hh / 2;
     const base = HEAD_STEP * DOT;
     ctx.clearRect(0, 0, W, H);
     const ink = new Path2D();
@@ -261,13 +264,22 @@ function init() {
     const w = lid();
     if (xmas > 0 && !extra) {
       extra = hatDots();
-      hidden = new Uint8Array(n);
-      for (let i = 0; i < n; i++) hidden[i] = underHat(pts[i * 4], pts[i * 4 + 1]) ? 1 : 0;
+      // when the hat covers a dot of the face: the order of the part on top
+      hidden = new Float32Array(n).fill(-1);
+      for (let i = 0; i < n; i++) {
+        const x = pts[i * 4];
+        const y = pts[i * 4 + 1];
+        if (underHat(x, y)) hidden[i] = hatAt(x, y)?.order ?? 0.15;
+      }
     }
     for (let i = 0; i < n; i++) {
       const k = i * 4;
-      // the hair disappears under the hat
-      let size = hidden && hidden[i] ? pts[k + 3] * Math.max(0, 1 - e * 1.6) : pts[k + 3];
+      // a dot under the hat goes only once that part of the hat has landed
+      let size = pts[k + 3];
+      if (xmas > 0 && hidden[i] >= 0) {
+        const g = xmas * 1.6 - hidden[i] * 0.6;
+        size *= 1 - Math.max(0, Math.min(1, (g - 0.85) / 0.15));
+      }
       if (w > 0 && shut[i] >= 0) size += (shut[i] - size) * w;
       project(cy, sy, cp, sp, f, ox, oy, base, pts[k], pts[k + 1], pts[k + 2], size, ink);
     }
@@ -346,7 +358,7 @@ function init() {
   /* desktop: the face turns very slightly towards the cursor */
   window.addEventListener('pointermove', (e) => {
     if (page.hidden || grab || e.pointerType !== 'mouse' || !fine.matches) return;
-    const r = canvas.getBoundingClientRect();
+    const r = holder.getBoundingClientRect();
     // distance from the face's centre, in face widths; eases out far away
     const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
     const dy = (e.clientY - (r.top + r.height / 2)) / r.height;

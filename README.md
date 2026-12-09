@@ -47,7 +47,7 @@ npm run preview  # dist/ lokal ansehen
 - `src/poster.js` – Poster-Generator (acht Kompositionen auf einem Spaltenraster, gezeichnetes ≠, Strukturfelder, Zufallssaat pro Klick); mit Schutz gegen NS-Anmutung: kein Kreis-Emblem in Rot-Weiß-Schwarz und keins mit „SS“, keine Streifenfolge Schwarz-Weiß-Rot, keine Linie als Kreuz durch einen Kreis, keine kreuz- oder hakenkreuzartigen Zellmuster
 - `src/snow.js` – Schneefall der Asterisken (lokal eingebundene Schriften, langsam drehend)
 - `src/head.js` – Seite life: Gesicht aus großen schwarzen Rasterpunkten über der Vita, blickt immer nach vorn; wendet sich am Desktop dem Cursor zu, lässt sich per Klick/Touch etwas wegdrücken und federt zurück, am Handy leichte Neigung; im Schneemodus bekommt er eine orange Zipfelmütze und einen längeren Bart
-- `src/head-data.js` – die ~2000 Punkte des Gesichts (einmalig aus dem Halbton-Porträt berechnet, Augen aus einem zweiten, lächelnden Porträt, Mundwinkel leicht angehoben; Position mit Tiefe, Punktgröße)
+- `src/head-data.js` – die ~2000 Punkte des Gesichts (einmalig aus dem Halbton-Porträt berechnet, auf dessen eigenem Punktraster; Augen aus einem zweiten, freundlicheren Porträt; Position mit Tiefe, Punktgröße)
 - `impressum.html`, `src/legal.js`, `src/legal.css` – Rechtliches: eine Seite „Impressum & Datenschutz“ (Desktop: Datenschutz links, Impressum rechts; Handy: Impressum zuerst), erreichbar über das § unten links; `datenschutz.html` leitet auf `impressum.html#datenschutz` weiter
 - `src/asterisk.js` – Form des Asterisks ohne rechten Arm (Eck-Button)
 - `src/backdrop.js` – leichte, zweilagige Struktur im Hintergrund (einmalig vorberechnet)

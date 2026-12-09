@@ -20,7 +20,7 @@ const SENSOR_LIMIT = 0.18;
 const LIMIT = 0.4; // never more than this, all together
 const STIFF = 55; // spring towards the target
 const DAMP = 11;
-const DIST = 5; // camera distance in face units (face = 2 high)
+const DIST = 8; // camera distance in face units (face = 2 high); far enough that the front view keeps the portrait's proportions
 const DOT = 0.56; // dot radius at full size, share of the dot spacing
 
 const ORANGE = '#ff5a14';
@@ -43,17 +43,15 @@ function closedEye(pts) {
     const y = pts[i * 4 + 1];
     const e = ((x - EYE.x) / EYE.rx) ** 2 + ((y - EYE.y) / EYE.ry) ** 2;
     if (e > 1) continue;
-    const onLid = Math.abs(y - LID(x)) < HEAD_STEP * 0.5 && Math.abs(x - EYE.x) < EYE.rx * 0.85;
+    const onLid = Math.abs(y - LID(x)) < HEAD_STEP * 0.75 && Math.abs(x - EYE.x) < EYE.rx * 0.85;
     out[i] = onLid ? 0.86 - 0.3 * ((x - EYE.x) / EYE.rx) ** 2 : 0.3;
   }
   return out;
 }
 
-// The extra dots of snow mode, on the face's own hexagonal grid.
+// The extra dots of snow mode, on the face's own square grid.
 // Each: x, y, z, size, kind (0 beard, 1 hat), order (0..1, when it appears).
 function xmasDots() {
-  const ROW = HEAD_STEP * Math.sqrt(3) / 2;
-  const X0 = 0.0008; // the grid's horizontal phase
   const out = [];
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -67,11 +65,13 @@ function xmasDots() {
   const tip = C(1);
   const bob = [tip[0] + 0.03, tip[1] + 0.06];
 
-  for (let j = -50; j <= 90; j++) {
-    const y = -1 + j * ROW;
-    const shift = (((j % 2) + 2) % 2) * 0.5;
-    for (let k = -30; k <= 30; k++) {
-      const x = X0 + (k + shift) * HEAD_STEP;
+  const J0 = Math.floor(-1.5 / HEAD_STEP);
+  const J1 = Math.ceil(2.65 / HEAD_STEP);
+  const K = Math.ceil(1.02 / HEAD_STEP);
+  for (let j = J0; j <= J1; j++) {
+    const y = -1 + j * HEAD_STEP;
+    for (let k = -K; k <= K; k++) {
+      const x = k * HEAD_STEP;
 
       // bobble
       const db = Math.hypot(x - bob[0], y - bob[1]);

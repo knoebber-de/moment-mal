@@ -41,7 +41,8 @@ npm run preview  # dist/ lokal ansehen
 
 ## Dateien
 
-- `index.html` – Seitengerüst, Logo (Mail-Link), Navigation, Klickfläche des Mittelpunkts
+- `index.html` – Seitengerüst, Seitentitel, Beschreibung und Share-Vorschau (Open Graph), Logo (Mail-Link), Navigation, Klickfläche des Mittelpunkts
+- `public/og-image.png` – Vorschaubild für geteilte Links (1200×630)
 - `src/style.css` – Header, Navigation, Vollbild-Layout
 - `src/main.js` – 3D-Szene: Schriftband, Perspektive, oranger Punkt (doppelt so groß wie der ● im Logo), Bewegung mit Schwung, Greifen des Bands
 - `src/poster.js` – Poster-Generator (acht Kompositionen auf einem Spaltenraster, gezeichnetes ≠, Strukturfelder, Zufallssaat pro Klick); mit Schutz gegen NS-Anmutung: kein Kreis-Emblem in Rot-Weiß-Schwarz und keins mit „SS“, keine Streifenfolge Schwarz-Weiß-Rot, keine Linie als Kreuz durch einen Kreis, keine kreuz- oder hakenkreuzartigen Zellmuster

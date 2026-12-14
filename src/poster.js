@@ -48,7 +48,7 @@ const CELL_ROWS = [[...'DESIGN'], [NEQ, ...'KUNST', NEQ], [...'DESIGN']];
 // the explanation, on every sheet: what the poster says, and why — each
 // sheet states it one way or the other
 const NOTES = [
-  ['Design funktioniert.', 'Kunst beschäftigt.'],
+  ['Gutes Design funktioniert.', 'Gute Kunst beschäftigt.'],
   ['Design muss funktionieren.', 'Kunst muss beschäftigen.'],
 ];
 
